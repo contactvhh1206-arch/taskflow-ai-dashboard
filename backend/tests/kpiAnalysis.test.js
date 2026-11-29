@@ -21,7 +21,11 @@ test('so sánh tính sẵn: thứ tự chỉ tiêu, mức tăng cuối tuần, t
     const text = run(days(28, both));
     assert.match(text, /cao xuống thấp: DUBAI 41 100; DUBAI PAV 50\./);
     assert.match(text, /DUBAI 41 \+20%; DUBAI PAV \+0%/);
-    assert.match(text, /chỉ tiêu cả tháng 4\.660, doanh thu 4\.200, đạt 96,3%/);
+    assert.match(text, /doanh thu 4\.200 \/ chỉ tiêu các ngày đã có số 4\.360 = 96,3%/);
+    assert.match(text, /doanh thu 4\.200 \/ chỉ tiêu cả tháng 4\.660 = 90,1%/);
+    assert.match(text, /mọi cơ sở vượt\): DUBAI 41 \+120\./);
+    assert.match(text, /mọi cơ sở hụt\): DUBAI PAV -280\./);
+    assert.match(text, /DUBAI PAV 190 \(CAO HƠN 50\)/);
 });
 
 test('ngày trống ở giữa được nêu và nằm trong số ngày còn cần', () => {
@@ -36,6 +40,7 @@ test('tháng đã hết, tháng chưa có số, một cơ sở', () => {
     assert.match(run(days(30, both), { today: '2026-12-05' }), /✅ ĐẠT KPI\n/);
     assert.match(run(days(29, both), { today: '2026-12-05' }), /TẠM TÍNH, còn 1 ngày chưa có số/);
     const empty = run([]);
+    assert.match(empty, /chỉ tiêu cả tháng 4\.660, chưa có doanh thu/);
     assert.match(empty, /CHƯA CÓ SỐ DOANH THU/);
     assert.ok(!/NaN|undefined|null|Infinity/.test(empty));
     assert.ok(!/SO SÁNH ĐÃ TÍNH SẴN \(/.test(run(days(5, both), { facilities: [A] })));
