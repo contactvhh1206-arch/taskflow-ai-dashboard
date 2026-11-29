@@ -125,4 +125,37 @@ function buildRevenueSources(rows, dayRows, { month, serviceTypes = [] }) {
     };
 }
 
-module.exports = { buildRevenueSources, groupOfTicket, normalizeCode, SOURCE_GROUPS };
+// Doanh thu TB/ngày theo nguồn của tháng này so với tháng liền trước, trên các cơ sở có số cả hai tháng.
+// Nhóm mà tháng trước chưa ghi đủ mã thì không so.
+function compareSourcesWithPrevious(rows, dayRows, { month, previous, serviceTypes = [] }) {
+    const services = new Set(serviceTypes.map(s => String(s).toUpperCase()));
+    const days = {};
+    for (const d of dayRows) days[`${d.month}|${d.facility_code}`] = Number(d.days) || 0;
+    const facilities = [...new Set(rows.filter(r => r.month === month).map(r => r.facility_code))]
+        .filter(f => days[`${month}|${f}`] > 0 && days[`${previous}|${f}`] > 0);
+    const perDay = (m) => {
+        const totals = {};
+        for (const f of facilities) {
+            const s = summarize(rows.filter(r => r.month === m && r.facility_code === f), services);
+            for (const [g, x] of Object.entries(s)) totals[g] = (totals[g] || 0) + x.revenue / days[`${m}|${f}`];
+        }
+        return totals;
+    };
+    const now = perDay(month);
+    const before = perDay(previous);
+    const total = Object.values(now).reduce((a, b) => a + b, 0);
+    return SOURCE_GROUPS
+        .filter(g => (now[g.key] || before[g.key]) && !(previous < (MARKED_SINCE[g.key] || '')))
+        .map(g => {
+            const a = now[g.key] || 0;
+            const b = before[g.key] || 0;
+            return {
+                key: g.key, label: g.label, perDay: a, previousPerDay: b, deltaPerDay: a - b,
+                changePct: b > 0 ? Math.round((a / b - 1) * 1000) / 10 : null,
+                sharePct: total ? Math.round((a / total) * 1000) / 10 : 0,
+            };
+        })
+        .sort((x, y) => Math.abs(y.deltaPerDay) - Math.abs(x.deltaPerDay));
+}
+
+module.exports = { buildRevenueSources, compareSourcesWithPrevious, groupOfTicket, normalizeCode, SOURCE_GROUPS };

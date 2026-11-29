@@ -84,7 +84,7 @@ test('Tết: 18 ngày quanh mùng 1 và quy đổi 77%', () => {
     // Hôm nay T01/2027: tháng sau T02/2027 có 16 ngày Tết trong 28 ngày
     const n = buildRevenueForecast(rows, { today }).next;
     assert.strictEqual(n.hasTet, true);
-    assert.strictEqual(n.chain.bandPct, 10);
+    assert.strictEqual(n.chain.bandPct, 13);
     close(n.facilities[0].forecast, 100 * (12 + 16 * 0.77));
 });
 
@@ -129,6 +129,23 @@ test('còn dưới 3 ngày thì không tính số vé thiếu mỗi ngày', () =
     assert.strictEqual(c.facilities[0].shortTicketsPerDay, null);
     assert.strictEqual(c.chain.shortTicketsPerDay, null);
     close(c.facilities[0].needPerDay, 6200 - 3000);
+});
+
+test('tháng đang chạy trộn mức các tháng trước, càng về cuối càng theo tháng này', () => {
+    const rows = [...core('2025-08-01', '2025-11-30', 100), ...core('2026-08-01', '2026-10-31', 100)];
+    const at = (day) => buildRevenueForecast([...rows, ...core('2026-11-01', `2026-11-${day}`, 130)], { today: `2026-11-${day}` })
+        .current.facilities.find(r => r.facility === '41').forecast;
+    // Ngày 6: mức còn lại = trung bình của 130 và 100; ngày 24: 80% tháng này
+    close(at('06'), 6 * 130 + 24 * 115);
+    close(at('24'), 24 * 130 + 6 * (0.8 * 130 + 0.2 * 100));
+    close(at('30'), 30 * 130);
+});
+
+test('tháng đang chạy tính theo thứ trong tuần học từ các tháng trước', () => {
+    const weekly = (from, to) => dailyRows('41', from, to, 100).map(r => (new Date(`${r.date}T00:00:00Z`).getUTCDay() === 6 ? { ...r, revenue: 200 } : r));
+    // 11/2026 bắt đầu CN: 01–06 chưa có T7 nào, cả tháng có 4 ngày T7
+    const f = buildRevenueForecast([...weekly('2026-07-01', '2026-10-31'), ...weekly('2026-11-01', '2026-11-06')], { today: '2026-11-06' });
+    close(f.current.facilities[0].forecast, 26 * 100 + 4 * 200, 1e-3);
 });
 
 test('không dùng số sau ngày hôm nay', () => {

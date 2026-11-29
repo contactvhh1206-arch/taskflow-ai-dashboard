@@ -1,6 +1,7 @@
 // Dự đoán doanh thu: hàm thuần, không đọc DB, không dùng AI, cùng dữ liệu luôn ra cùng kết quả.
 // Tháng sau = TB/ngày 3 tháng gần nhất × số ngày × hệ số mùa (41, ACE, PA năm trước).
-// Tháng đang chạy = TB/ngày đã có × số ngày của tháng.
+// Tháng đang chạy = số đã có + các ngày còn lại. Mức của ngày còn lại trộn giữa số tháng này và mức 3 tháng trước × mùa,
+// rồi nhân theo thứ trong tuần (học từ 6 tháng trước). Càng nhiều ngày có số thì càng dựa vào tháng này.
 // Ngày chưa có số không tính là 0 đồng. Ngày Tết được quy về ngày thường trước khi lấy trung bình.
 
 const CORE_FACILITIES = ['41', 'ACE', 'PA']; // Đủ dữ liệu từ 01/2025; PQ, PAK, PAV mở trong năm 2025
@@ -10,18 +11,21 @@ const TET_AFTER = 10;
 const TET_WEIGHT = 0.77; // Đo được −23,5% (2025) và −23,3% (2026) trong đợt 18 ngày
 const FULL_MONTH_MIN_DAYS = 20;
 const NOWCAST_MIN_DAYS = 5;
+const PRIOR_WEIGHT_DAYS = 6; // Mức các tháng trước nặng bằng 6 ngày số thật; thử trên T04–T10/2026
+const WEEKDAY_HISTORY_DAYS = 182;
+const WEEKDAY_MIN_DAYS = 56;
 const SHORT_TICKETS_MIN_DAYS = 3; // Còn ít ngày hơn thì số vé thiếu/ngày phóng đại, không có ý nghĩa
 const DEFAULT_FLAT_BAND_PCT = 3;
 
-// Khoảng dao động lấy từ sai số đo trên T01/2025–T10/2026 (tháng sau: 6/7 tháng thử nằm trong ±6%)
-const NEXT_BAND = { chain: 6, facility: 15 };
-const NEXT_BAND_TET = { chain: 10, facility: 20 }; // Chưa kiểm chứng được, nên để rộng hơn
-const NOWCAST_BANDS = [ // Sai số P90 theo số ngày đã có
+// Tháng sau: mức ±6% cũ để lọt 2/8 tháng (T05 và T11/2026) nên nới ±10%
+const NEXT_BAND = { chain: 10, facility: 15 };
+const NEXT_BAND_TET = { chain: 13, facility: 20 }; // Chưa kiểm chứng được, nên để rộng hơn
+const NOWCAST_BANDS = [ // Đo trên T04–T10/2026: toàn chuỗi quanh lần sai nặng nhất, từng cơ sở quanh P90
     { fromDay: 25, chain: 2, facility: 5 },
-    { fromDay: 20, chain: 3, facility: 7 },
+    { fromDay: 20, chain: 3, facility: 8 },
     { fromDay: 15, chain: 7, facility: 12 },
-    { fromDay: 10, chain: 10, facility: 17 },
-    { fromDay: 5, chain: 15, facility: 24 },
+    { fromDay: 10, chain: 8, facility: 13 },
+    { fromDay: 5, chain: 10, facility: 18 },
 ];
 
 // Thử trên 74 tuần: mức 15% báo tới 38 tuần (quá nhiều), mức 20% báo 19 tuần
@@ -134,13 +138,48 @@ const projectMonth = (series, month, window, factor) => {
     return base * monthWeight(month) * (factor === null ? 1 : factor);
 };
 
+// Hệ số theo thứ (0 = CN), học từ 6 tháng trước tháng cần đoán; thiếu số thì coi mọi ngày như nhau
+const weekdayOf = (date) => new Date(toUtc(date)).getUTCDay();
+const weekdayFactors = (series, month) => {
+    const start = toUtc(`${month}-01`);
+    const history = Object.keys(series).filter(d => {
+        const t = toUtc(d);
+        return t < start && t >= start - WEEKDAY_HISTORY_DAYS * DAY_MS && !isTetDay(d);
+    });
+    if (history.length < WEEKDAY_MIN_DAYS) return null;
+    const mean = history.reduce((a, d) => a + series[d].revenue, 0) / history.length;
+    const factors = [];
+    for (let w = 0; w < 7; w++) {
+        const list = history.filter(d => weekdayOf(d) === w);
+        if (!list.length) return null;
+        factors.push(list.reduce((a, d) => a + series[d].revenue, 0) / list.length / mean);
+    }
+    return factors;
+};
+
+const projectCurrentMonth = (series, month, days, window, factor) => {
+    const factors = weekdayFactors(series, month);
+    const weight = (d) => dayWeight(d) * (factors ? factors[weekdayOf(d)] : 1);
+    const sumWeight = (list) => list.reduce((a, d) => a + weight(d), 0);
+    const all = datesOfMonth(month);
+    const known = new Set(days);
+    const done = monthRevenue(series, month);
+    let level = done / sumWeight(days);
+    const prior = factor === null ? null : projectMonth(series, month, window, factor);
+    if (prior !== null) {
+        const share = days.length / (days.length + PRIOR_WEIGHT_DAYS);
+        level = share * level + (1 - share) * (prior / sumWeight(all));
+    }
+    return done + level * sumWeight(all.filter(d => !known.has(d)));
+};
+
 const forecastFacility = (code, series, month, ctx) => {
     const { window, factor, flatBandPct } = ctx;
     const days = monthDays(series, month);
     const done = monthRevenue(series, month);
     const useActual = days.length >= NOWCAST_MIN_DAYS;
     const forecast = useActual
-        ? normalPerDay(series, days) * monthWeight(month)
+        ? projectCurrentMonth(series, month, days, window, factor)
         : projectMonth(series, month, window, factor);
     const total = daysInMonth(month);
     const remaining = total - days.length;
@@ -322,5 +361,10 @@ module.exports = {
     buildRevenueForecast,
     scoreSnapshots,
     isTetDay,
+    addMonths,
+    daysInMonth,
+    datesOfMonth,
+    classify,
+    pct,
     DEFAULT_FLAT_BAND_PCT,
 };
