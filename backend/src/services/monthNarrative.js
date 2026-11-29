@@ -3,6 +3,7 @@ const crypto = require('crypto');
 
 const MAX_ATTEMPTS = 2;
 const TIMEOUT_MS = 60000;
+const MAX_TOKENS = 8000; // Bằng Cố vấn AI: model suy luận tính cả phần nghĩ vào mức này
 const MAX_FREE_INTEGER = 31; // Ngày, tuần, số cơ sở... được viết tự do nếu không kèm % hay đơn vị tiền
 
 const fmt = (v) => (v === null || v === undefined ? 'không có' : Math.round(v).toLocaleString('vi-VN'));
@@ -95,14 +96,14 @@ const callModel = async ({ model, apiKey, messages }) => {
                 'HTTP-Referer': process.env.SITE_URL || 'https://hubdb.app',
                 'X-Title': process.env.SITE_NAME || 'HUBDB',
             },
-            body: JSON.stringify({ model, messages, max_tokens: 1500 }),
+            body: JSON.stringify({ model, messages, max_tokens: MAX_TOKENS }),
             signal: controller.signal,
         });
         if (!response.ok) throw new Error(`API AI lỗi ${response.status}`);
         const data = await response.json();
         if (data.error) throw new Error(data.error.message || 'API AI lỗi');
         const choice = data.choices?.[0];
-        return { text: (choice?.message?.content || '').trim(), cut: choice?.finish_reason === 'length', usage: data.usage || {} };
+        return { text: (choice?.message?.content || '').trim(), cut: choice?.finish_reason === 'length', finish: choice?.finish_reason || 'không rõ', usage: data.usage || {} };
     } finally {
         clearTimeout(timer);
     }
@@ -116,7 +117,11 @@ const writeNarrative = async ({ block, model, apiKey, call = callModel }) => {
     for (let i = 0; i < MAX_ATTEMPTS; i++) {
         const r = await call({ model, apiKey, messages });
         for (const k of Object.keys(usage)) usage[k] += Number(r.usage[k]) || 0;
-        if (!r.text || r.cut) { reason = 'AI trả lời trống hoặc bị cắt ngang'; continue; }
+        if (!r.text || r.cut) {
+            reason = r.cut ? 'AI hết mức độ dài khi đang viết' : `AI trả lời trống (${r.finish || 'không rõ'})`;
+            console.warn(`[Nhận định tháng] ${reason}, model ${model}, token viết ${Number(r.usage.completion_tokens) || 0}`);
+            continue;
+        }
         const unknown = findUnknownNumbers(r.text, block);
         if (!unknown.length) return { content: r.text, usage };
         reason = `AI viết số không có trong dữ liệu: ${unknown.slice(0, 5).join(', ')}`;
