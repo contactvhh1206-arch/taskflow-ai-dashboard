@@ -28,7 +28,7 @@ const TrendBadge = ({ trend }) => {
 };
 
 const methodNote = (m) => (m.chain.method === 'actual_run_rate'
-  ? `Tính từ số đã có của ${monthLabel(m.month)}, trung bình/ngày × ${m.daysInMonth} ngày.`
+  ? `Số đã có của ${monthLabel(m.month)} cộng phần còn lại, ước tính từ tháng này${m.seasonalFactor === null ? '' : `, ${m.baseMonths.map(monthLabel).join(', ')}, mùa năm trước`} và thứ trong tuần.`
   : `Tính từ trung bình/ngày ${m.baseMonths.map(monthLabel).join(', ')}${m.seasonalFactor === null ? ', chưa có hệ số mùa vì thiếu số năm trước' : ' và hệ số mùa năm trước'}.`);
 
 export default function RevenueForecastPanel({ user, refreshToggle }) {

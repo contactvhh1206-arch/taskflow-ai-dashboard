@@ -14,7 +14,7 @@ import AIInsightsManager from './components/AIInsightsManager.jsx';
 import FacilityDashboard from './components/FacilityDashboard.jsx';
 
 import RevenueOverviewDashboard from './components/RevenueOverviewDashboard.jsx';
-import { FORECAST_ALERT_ROLES, syncForecastAlerts } from './utils/forecastAlerts.js';
+import { FORECAST_ALERT_ROLES, syncClosedMonth, syncForecastAlerts } from './utils/forecastAlerts.js';
 import DailyRevenueReport from './components/DailyRevenueReport.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import RevenueLog from './components/RevenueLog.jsx';
@@ -677,11 +677,15 @@ function MainDashboard() {
     try { return JSON.parse(localStorage.getItem('taskflow_notifications') || '[]'); } catch { return []; }
   });
 
-  // Cảnh báo sớm doanh thu vào chuông: kiểm tra khi mở app và mỗi 30 phút
+  // Cảnh báo sớm doanh thu và tin chốt tháng vào chuông: kiểm tra khi mở app và mỗi 30 phút
   useEffect(() => {
     if (!user || !FORECAST_ALERT_ROLES.includes(user.role)) return undefined;
-    const check = () => syncForecastAlerts(user.username || user.name || 'user')
-      .catch(e => console.error('Lỗi kiểm tra cảnh báo doanh thu:', e));
+    const who = user.username || user.name || 'user';
+    const check = async () => {
+      // Chạy lần lượt để hai bên không ghi đè danh sách thông báo của nhau
+      await syncForecastAlerts(who).catch(e => console.error('Lỗi kiểm tra cảnh báo doanh thu:', e));
+      await syncClosedMonth(who).catch(e => console.error('Lỗi kiểm tra chốt tháng:', e));
+    };
     check();
     const interval = setInterval(check, 30 * 60 * 1000);
     return () => clearInterval(interval);

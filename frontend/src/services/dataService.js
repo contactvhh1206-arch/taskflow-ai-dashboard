@@ -210,6 +210,16 @@ export const fetchRevenueSources = async (month) => {
   return result.data;
 };
 
+export const fetchMonthConclusion = async (month) => {
+  const result = await axiosClient.get(`/api/finance/conclusion?month=${encodeURIComponent(month)}`);
+  return result.data;
+};
+
+export const fetchClosedMonth = async () => {
+  const result = await axiosClient.get('/api/finance/conclusion/closed');
+  return result.data || null;
+};
+
 export const fetchForecastWarnings = async () => {
   const result = await axiosClient.get('/api/finance/forecast/warnings');
   return result.data || [];
