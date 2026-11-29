@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { pickKpi } = require('../src/services/kpiSettings');
+const { pickKpi, countKpiDays } = require('../src/services/kpiSettings');
 
 const row = (apply_month, v) => ({ apply_month, data: { a: { name: 'DUBAI 41', weekday_target: v } } });
 const rows = [row('6/2026', 1), row('10/2026', 2), row('9/2026', 3), row('1/2027', 4)];
@@ -24,4 +24,10 @@ test('đọc được dữ liệu bị stringify nhiều lần, bỏ bản hỏn
     assert.strictEqual(valueOf('2026-11', [nested]), 7);
     const bad = [nested, { apply_month: '10/2026', data: '{hỏng' }, { apply_month: '9/2026', data: {} }, { apply_month: 'abc', data: row('x', 9).data }, { apply_month: null, data: null }];
     assert.strictEqual(valueOf('2026-11', bad), 7);
+});
+
+test('cuối tuần KPI là T6–T7, không phải T7–CN', () => {
+    assert.deepStrictEqual(countKpiDays(2026, 11), { weekday: 22, weekend: 8 });
+    assert.deepStrictEqual(countKpiDays(2026, 10), { weekday: 21, weekend: 10 });
+    assert.deepStrictEqual(countKpiDays(2028, 2), { weekday: 21, weekend: 8 });
 });

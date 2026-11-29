@@ -1,6 +1,6 @@
 const pool = require('../config/database');
 const taskService = require('./taskService');
-const { loadKpiForMonth } = require('./kpiSettings');
+const { loadKpiForMonth, countKpiDays } = require('./kpiSettings');
 
 // ==============================================================================
 // BỘ GIẢI PHẠM VI CƠ SỞ CHO AI (AI FACILITY SCOPE RESOLVER)
@@ -875,19 +875,13 @@ const processToolCall = async (functionName, functionArgs, userContext) => {
                 const daysPassed = currentMonthCheck ? Math.min(todayDate, totalDaysInMonth) : totalDaysInMonth;
                 const daysRemaining = currentMonthCheck ? Math.max(totalDaysInMonth - todayDate, 0) : 0;
 
-                // Đếm ngày thường và cuối tuần trong tháng
-                let weekdayCount = 0;
-                let weekendCount = 0;
-                for (let d = 1; d <= totalDaysInMonth; d++) {
-                    const dow = new Date(targetYear, targetMonth - 1, d).getDay();
-                    if (dow === 0 || dow === 6) weekendCount++;
-                    else weekdayCount++;
-                }
+                // Đếm ngày thường và cuối tuần trong tháng, theo cách chia của Cài đặt KPI
+                const { weekday: weekdayCount, weekend: weekendCount } = countKpiDays(targetYear, targetMonth);
 
                 // 5. Tổng hợp phân tích
                 const resultLines = [`[PHÂN TÍCH KPI DOANH THU THÁNG ${applyMonthStr}]`,
                     `Chỉ tiêu KPI áp dụng từ tháng ${Number(kpi.appliedFrom.slice(5))}/${kpi.appliedFrom.slice(0, 4)}`,
-                    `Tổng số ngày trong tháng: ${totalDaysInMonth} (Ngày thường: ${weekdayCount} | Cuối tuần: ${weekendCount})`,
+                    `Tổng số ngày trong tháng: ${totalDaysInMonth} (Ngày thường CN–T5: ${weekdayCount} | Cuối tuần T6–T7: ${weekendCount})`,
                     `Ngày đã qua: ${daysPassed} | Ngày còn lại: ${daysRemaining}`,
                     `---`
                 ];
@@ -935,7 +929,7 @@ const processToolCall = async (functionName, functionArgs, userContext) => {
                     }
 
                     resultLines.push(`\n${statusEmoji} ${facName}`);
-                    resultLines.push(`  Chỉ tiêu/ngày: Ngày thường ${weekdayTarget.toLocaleString('vi-VN')} | Cuối tuần ${weekendTarget.toLocaleString('vi-VN')}`);
+                    resultLines.push(`  Chỉ tiêu/ngày: Ngày thường (CN–T5) ${weekdayTarget.toLocaleString('vi-VN')} | Cuối tuần (T6–T7) ${weekendTarget.toLocaleString('vi-VN')}`);
                     resultLines.push(`  KPI ước tính cả tháng: ${monthlyKpiEstimate.toLocaleString('vi-VN')} VNĐ`);
                     resultLines.push(`  Doanh thu thực tế: ${actualRevenue.toLocaleString('vi-VN')} VNĐ (${completionPct}% KPI)`);
                     resultLines.push(`  Tốc độ TB hiện tại: ${avgPerDayActual.toLocaleString('vi-VN')}/ngày`);
