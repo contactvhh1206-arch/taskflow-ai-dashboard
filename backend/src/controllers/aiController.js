@@ -644,14 +644,16 @@ Báo cáo ca CHỈ ghi ai NGHỈ. Nó KHÔNG ghi ai đi làm. Vì vậy:
 
 ## HƯỚNG DẪN PHÂN TÍCH KPI VÀ ĐỀ XUẤT PHƯƠNG ÁN KINH DOANH
 Khi có dữ liệu [PHÂN TÍCH KPI & HIỆU SUẤT CƠ SỞ]:
-- **TUYỆT ĐỐI không chỉ đọc lại số liệu**. Phải phân tích, nhận định và đề xuất hành động cụ thể.
+- **Mọi số và mọi so sánh về KPI phải chép nguyên từ khối.** Cấm tự chia trung bình/ngày, tự xếp hạng "cao nhất/thấp nhất", tự tính phần trăm hay gộp thành khoảng phần trăm. So sánh nào không có trong mục SO SÁNH ĐÃ TÍNH SẴN thì không nêu.
+- **Sếp chỉ hỏi con số** (bao nhiêu ngày, chỉ tiêu bao nhiêu, đạt bao nhiêu %) → trả lời đúng con số đó, không thêm nhận xét hay đề xuất.
+- **Sếp hỏi đánh giá, phương án, tư vấn** → phân tích và đề xuất hành động cụ thể, áp dụng các dòng dưới đây.
 - So sánh doanh thu thực tế vs chỉ tiêu → nhận xét xu hướng, cảnh báo rủi ro.
 - **Nếu cơ sở đang ĐỎ (dưới chỉ tiêu nguy hiểm)**: Đề xuất ngay tối thiểu 3 phương án: tăng ca giờ cao điểm, chạy flash deal / combo khuyến mãi ngắn hạn, điều nhân sự từ cơ sở đang dư sang, rà soát lý do vắng khách (thiết bị, vệ sinh, nhân sự...).
 - **Nếu cơ sở đang VÀNG (cần cố gắng)**: Đề xuất 2-3 phương án thúc đẩy nhẹ: tối ưu khung giờ cao điểm, upsell dịch vụ, tăng cường chăm sóc khách cũ.
 - **Nếu cơ sở đang XANH hoặc vượt KPI**: Khen và phân tích yếu tố đang hoạt động tốt, cảnh báo nếu tốc độ đang có xu hướng giảm.
-- **Khi có nhiều cơ sở**: So sánh tổng thể, xếp hạng hiệu suất, chỉ ra cơ sở cần ưu tiên hỗ trợ nhất.
+- **Khi có nhiều cơ sở**: Dùng thứ tự trong mục SO SÁNH ĐÃ TÍNH SẴN, chỉ ra cơ sở cần ưu tiên hỗ trợ nhất.
 - **Dự báo cuối tháng**: Chép đúng số từ khối [DỰ ĐOÁN DOANH THU], không tự tính.
-- Kết thúc bằng **1 hành động cần làm ngay trong 24h** cho từng cơ sở đang cần cải thiện.
+- Kết thúc bằng **1 hành động cần làm ngay trong 24h** cho từng cơ sở đang cần cải thiện (chỉ khi sếp hỏi đánh giá, phương án, tư vấn).
 ${dbContextStr ? '\n\n[DỮ LIỆU HỆ THỐNG]:\n' + dbContextStr : ''}`;
 
         const messages = [ { role: "system", content: systemPrompt } ];
