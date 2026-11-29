@@ -3,6 +3,7 @@ const aiService = require('../services/aiService');
 const crypto = require('crypto');
 const ragService = require('../services/ragService');
 const financeInsights = require('../services/financeInsights');
+const { formatConclusionBlock } = require('../services/monthNarrative');
 
 // [FIX VẤN ĐỀ 4] Cache cấu hình AI từ DB (Singleton Pattern, TTL = 5 phút)
 // Tránh gọi DB mỗi request — chỉ tải lại khi cache hết hạn hoặc chưa có
@@ -193,7 +194,8 @@ const chatStreamHandler = async (req, res) => {
                 t.includes('cơ sở nào tốt') || t.includes('cơ sở nào yếu') || t.includes('so sánh cơ sở') ||
                 t.includes('cải thiện doanh thu') || t.includes('giải pháp doanh thu') || t.includes('chiến lược');
             const hasAnyDataKeyword = (t) => detectRevenueKeyword(t) || detectTaskKeyword(t) || detectOpsKeyword(t) || detectKpiKeyword(t)
-                || financeInsights.detectForecastKeyword(t) || financeInsights.detectExpenseKeyword(t);
+                || financeInsights.detectForecastKeyword(t) || financeInsights.detectExpenseKeyword(t)
+                || financeInsights.detectConclusionKeyword(t);
 
             // [FIX 29/08/2026 — MỤC 1+2] Câu "trình bày thêm" không chứa từ khóa nào nên trước đây
             // KHÔNG khối dữ liệu nào được nạp: AI phải trả lời tay không, rồi theo Nguyên tắc 5 nó
@@ -357,7 +359,8 @@ const chatStreamHandler = async (req, res) => {
             // Lỗi ở đây không được làm mất các khối dữ liệu khác.
             const wantsForecast = financeInsights.detectForecastKeyword(lowerMsg) || detectKpiKeyword(lowerMsg);
             const wantsExpense = financeInsights.detectExpenseKeyword(lowerMsg);
-            if ((wantsForecast || wantsExpense) && !financeInsights.canReadFinance(userContext.role)) {
+            const wantsConclusion = financeInsights.detectConclusionKeyword(lowerMsg);
+            if ((wantsForecast || wantsExpense || wantsConclusion) && !financeInsights.canReadFinance(userContext.role)) {
                 dbContextStr += `\n\n[QUYỀN XEM TÀI CHÍNH]:\nTài khoản này không có quyền xem dự đoán doanh thu và chi phí. Nếu được hỏi, hãy nói rõ là không có quyền xem, KHÔNG tự ước tính.`;
             } else {
                 if (wantsForecast) {
@@ -367,6 +370,16 @@ const chatStreamHandler = async (req, res) => {
                     } catch (e) {
                         console.error('[AI] Lỗi nạp dự đoán doanh thu:', e.message);
                         dbContextStr += `\n\n[DỰ ĐOÁN DOANH THU — HỆ THỐNG TÍNH SẴN]:\nKhông tải được dự đoán lúc này. KHÔNG tự tính, hãy báo sếp thử lại sau.`;
+                    }
+                }
+                if (wantsConclusion) {
+                    try {
+                        const latest = await financeInsights.loadLatestExpenseMonth();
+                        const [month] = financeInsights.parseExpenseMonths(lowerMsg, financeInsights.vietnamToday(), latest);
+                        if (month) dbContextStr += `\n\n[KẾT LUẬN THÁNG — HỆ THỐNG TÍNH SẴN]:\n` + formatConclusionBlock(await financeInsights.computeConclusion(month));
+                    } catch (e) {
+                        console.error('[AI] Lỗi nạp kết luận tháng:', e.message);
+                        dbContextStr += `\n\n[KẾT LUẬN THÁNG — HỆ THỐNG TÍNH SẴN]:\nKhông tải được kết luận lúc này. KHÔNG tự tính, hãy báo sếp thử lại sau.`;
                     }
                 }
                 if (wantsExpense) {
@@ -622,7 +635,7 @@ Báo cáo ca CHỈ ghi ai NGHỈ. Nó KHÔNG ghi ai đi làm. Vì vậy:
 6. **Phân biệt "chưa được nạp" với "không tồn tại".** Trước khi viết "hệ thống không có dữ liệu tháng X", phải soi lại xem trong [DỮ LIỆU HỆ THỐNG] có khối nào mang nhãn tháng X không. Nếu không thấy khối đó → viết đúng: "Dữ liệu tháng X chưa được nạp vào ngữ cảnh câu hỏi này, sếp hỏi lại kèm chữ 'tháng X' để hệ thống nạp." TUYỆT ĐỐI không tuyên bố hệ thống không có dữ liệu.
 
 ## QUY TẮC ĐỌC DỰ ĐOÁN VÀ CHI PHÍ
-1. **Mọi số trong khối [DỰ ĐOÁN DOANH THU] và [CHI PHÁT SINH THEO FILE TỔNG] phải chép nguyên.** Cấm tự tính lại, cấm tự làm tròn thành số khác, cấm tự đưa ra khoảng dao động hay nhận định tăng/giảm/bằng khác với khối dữ liệu.
+1. **Mọi số trong khối [DỰ ĐOÁN DOANH THU], [KẾT LUẬN THÁNG] và [CHI PHÁT SINH THEO FILE TỔNG] phải chép nguyên.** Cấm tự tính lại, cấm tự làm tròn thành số khác, cấm tự đưa ra khoảng dao động hay nhận định tăng/giảm/bằng khác với khối dữ liệu.
 2. **Luôn nói đây là ước tính** và nêu khoảng dao động. Từng cơ sở chỉ là hướng tham khảo.
 3. **Được giải thích, không được khẳng định nguyên nhân khi dữ liệu không có.** Viết "có thể do..." và nêu điều cần kiểm tra. Cấm tự đưa ra thời tiết, sự kiện hay tin tức bên ngoài.
 4. **"Doanh thu trừ chi phát sinh" không phải lợi nhuận thật**, vì chưa có lương và mặt bằng. Cấm gọi đó là lợi nhuận hay kết luận cơ sở lãi/lỗ thật. Nếu sếp hỏi lợi nhuận thì trả lời bằng số này và nói rõ giới hạn đó.
@@ -1150,6 +1163,7 @@ QUY TẮC TÁCH TASK: Nếu 1 công việc giao cho NHIỀU cơ sở, hãy tạo
 };
 
 module.exports = {
+    getAIConfig,
     chatStreamHandler,
     getSessionsHandler,
     createSessionHandler,

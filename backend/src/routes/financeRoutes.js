@@ -3,6 +3,8 @@ const router = express.Router();
 const pool = require('../config/database');
 const authGuard = require('../middlewares/authGuard');
 const requireRoles = require('../middlewares/requireRoles');
+const { formatConclusionBlock, hashOf, writeNarrative } = require('../services/monthNarrative');
+const { getAIConfig } = require('../controllers/aiController');
 const { scoreSnapshots, addMonths } = require('../services/revenueForecast');
 const { buildRevenueSources } = require('../services/revenueSources');
 const { computeForecast, computeConclusion, loadSourceRows, vietnamToday, TABLE_MISSING, FINANCE_READ_ROLES } = require('../services/financeInsights');
@@ -251,6 +253,87 @@ router.get('/conclusion', authGuard, requireRoles(...READ_ROLES), async (req, re
     } catch (e) {
         console.error('Lỗi GET /api/finance/conclusion:', e);
         res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+// --- Nhận định AI của kết luận tháng (migration 012_finance_month_narratives.sql) ---
+const loadNarrative = async (month) => {
+    const { rows } = await pool.query(
+        'SELECT data_hash, content, model, created_at FROM finance_month_narratives WHERE month = $1', [month]);
+    return rows[0] || null;
+};
+
+const narrativeView = (row, hash) => (row
+    ? { content: row.content, model: row.model, createdAt: row.created_at, stale: row.data_hash !== hash }
+    : null);
+
+// Ghi token không được làm hỏng bài viết
+const logNarrativeTokens = async (user, usage) => {
+    try {
+        await pool.query(
+            `INSERT INTO ai_token_usage_logs (user_id, username, user_role, feature, prompt_tokens, completion_tokens, total_tokens)
+             VALUES ($1, $2, $3, 'month-narrative', $4, $5, $6)`,
+            [user?.id || null, 'unknown', user?.role || 'unknown', usage.prompt_tokens, usage.completion_tokens, usage.total_tokens]);
+    } catch (e) {
+        console.error('Lỗi ghi token nhận định tháng:', e.message);
+    }
+};
+
+router.get('/conclusion/narrative', authGuard, requireRoles(...READ_ROLES), async (req, res) => {
+    const { month } = req.query;
+    if (!MONTH_RE.test(month || '')) return badRequest(res, 'Tháng phải có dạng YYYY-MM');
+    try {
+        const row = await loadNarrative(month);
+        // Chưa có bài thì không cần tính lại số
+        const hash = row ? hashOf(formatConclusionBlock(await computeConclusion(month))) : null;
+        res.json({ success: true, data: { ready: true, narrative: narrativeView(row, hash) } });
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return res.json({ success: true, data: { ready: false, narrative: null } });
+        console.error('Lỗi GET /api/finance/conclusion/narrative:', e);
+        res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+// Một tháng chỉ viết một bài cùng lúc: hai người bấm cùng lúc không tốn token hai lần
+const writingMonths = new Map();
+
+router.post('/conclusion/narrative', authGuard, requireRoles(...READ_ROLES), async (req, res) => {
+    const { month } = req.body || {};
+    if (!MONTH_RE.test(month || '')) return badRequest(res, 'Tháng phải có dạng YYYY-MM');
+    try {
+        const conclusion = await computeConclusion(month);
+        if (conclusion.status !== 'final' && conclusion.status !== 'provisional') return badRequest(res, 'Tháng này chưa đủ số để viết nhận định');
+        const block = formatConclusionBlock(conclusion);
+        const hash = hashOf(block);
+        const saved = await loadNarrative(month);
+        if (saved && saved.data_hash === hash) return res.json({ success: true, data: narrativeView(saved, hash) });
+
+        const key = `${month}|${hash}`;
+        if (!writingMonths.has(key)) {
+            writingMonths.set(key, (async () => {
+                const { model, apiKey } = await getAIConfig();
+                try {
+                    const { content, usage } = await writeNarrative({ block, model, apiKey });
+                    await logNarrativeTokens(req.user, usage);
+                    await pool.query(
+                        `INSERT INTO finance_month_narratives (month, data_hash, content, model, created_by, created_at)
+                         VALUES ($1, $2, $3, $4, $5, NOW())
+                         ON CONFLICT (month) DO UPDATE SET data_hash = EXCLUDED.data_hash, content = EXCLUDED.content,
+                             model = EXCLUDED.model, created_by = EXCLUDED.created_by, created_at = NOW()`,
+                        [month, hash, content, model, req.user?.id || null]);
+                } catch (e) {
+                    if (e.usage) await logNarrativeTokens(req.user, e.usage);
+                    throw e;
+                }
+            })().finally(() => writingMonths.delete(key)));
+        }
+        await writingMonths.get(key);
+        res.json({ success: true, data: narrativeView(await loadNarrative(month), hash) });
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return res.status(503).json({ success: false, error: 'Chưa chạy migration 012' });
+        if (e.rejected) return res.status(422).json({ success: false, error: `${e.message}. Bài này không được dùng, hãy thử lại.` });
+        console.error('Lỗi POST /api/finance/conclusion/narrative:', e);
+        res.status(500).json({ success: false, error: e.name === 'AbortError' ? 'AI trả lời quá lâu, hãy thử lại' : e.message });
     }
 });
 

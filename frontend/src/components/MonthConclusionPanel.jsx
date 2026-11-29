@@ -1,5 +1,5 @@
 import React from 'react';
-import { fetchMonthConclusion } from '../services/dataService.js';
+import { createNarrative, fetchMonthConclusion, fetchNarrative } from '../services/dataService.js';
 
 // Kết luận và phân tích tháng đang tra cứu; mọi số và câu chữ do backend tính (backend/src/services/monthConclusion.js).
 const fmt = (v) => (v === null || v === undefined ? '—' : new Intl.NumberFormat('vi-VN').format(Math.round(v)));
@@ -72,6 +72,55 @@ function Contribution({ compare, title }) {
         {compare.excluded.length > 0 && ` Không so: ${compare.excluded.join(', ')}.`}
       </p>
     </Block>
+  );
+}
+
+// Nhận định AI: chỉ gọi khi bấm nút; bài đã viết được lưu và dùng lại khi số chưa đổi
+function Narrative({ month, refreshToggle }) {
+  const [state, setState] = React.useState({ ready: false, narrative: null, busy: false, error: '' });
+
+  React.useEffect(() => {
+    let alive = true;
+    setState({ ready: false, narrative: null, busy: false, error: '' });
+    fetchNarrative(month)
+      .then(d => { if (alive) setState(s => ({ ...s, ready: d.ready, narrative: d.narrative })); })
+      .catch(() => { /* không có bài cũ thì thôi, phần kết luận vẫn dùng được */ });
+    return () => { alive = false; };
+  }, [month, refreshToggle]);
+
+  const monthRef = React.useRef(month);
+  monthRef.current = month;
+  const write = async () => {
+    setState(s => ({ ...s, busy: true, error: '' }));
+    try {
+      const narrative = await createNarrative(month);
+      if (monthRef.current === month) setState(s => ({ ...s, busy: false, narrative }));
+    } catch (e) {
+      if (monthRef.current === month) setState(s => ({ ...s, busy: false, error: e.response?.data?.error || e.message || 'Không viết được.' }));
+    }
+  };
+
+  const { ready, narrative, busy, error } = state;
+  if (!ready) return null;
+  return (
+    <div className="rounded-lg border border-purple-200 dark:border-purple-900/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-bold text-gray-900 dark:text-white">Nhận định của AI</p>
+        {(!narrative || narrative.stale) && (
+          <button
+            onClick={write}
+            disabled={busy}
+            className="px-3 py-1.5 rounded-lg text-sm font-bold bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {busy ? 'Đang viết...' : narrative ? 'Viết lại theo số mới' : 'Nhờ AI viết nhận định'}
+          </button>
+        )}
+      </div>
+      {narrative?.stale && <p className="text-xs text-amber-800 dark:text-amber-300 mt-1">Số đã thay đổi từ lúc viết bài này.</p>}
+      {narrative && <p className="mt-2 text-sm text-gray-800 dark:text-gray-200 whitespace-pre-line">{narrative.content}</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400 mt-1" role="alert">{error}</p>}
+      <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Mỗi lần viết tốn token. Số trong bài được đối chiếu với dữ liệu, còn lời giải thích là suy đoán của AI.</p>
+    </div>
   );
 }
 
@@ -242,6 +291,8 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
               </ul>
             </div>
           )}
+
+          <Narrative month={c.month} refreshToggle={refreshToggle} />
 
           <button
             onClick={() => setOpen(v => !v)}
