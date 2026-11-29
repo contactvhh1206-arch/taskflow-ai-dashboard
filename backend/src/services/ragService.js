@@ -168,7 +168,7 @@ async function searchLearnedInsights(queryText, user, limit = 5) {
         if (perms.isGlobal) {
             // Global: thấy toàn bộ bài học đang active
             sql = `
-                SELECT insight_text, category, importance,
+                SELECT insight_text, category, importance, to_char(created_at, 'DD/MM/YYYY') AS created_on,
                        1 - (embedding <=> $1::vector) AS similarity
                 FROM ai_learned_insights
                 WHERE is_active = true
@@ -180,7 +180,7 @@ async function searchLearnedInsights(queryText, user, limit = 5) {
         } else {
             // Local: thấy bài học của cơ sở mình HOẶC bài học 'directive' (áp dụng toàn hệ thống)
             sql = `
-                SELECT insight_text, category, importance,
+                SELECT insight_text, category, importance, to_char(created_at, 'DD/MM/YYYY') AS created_on,
                        1 - (embedding <=> $1::vector) AS similarity
                 FROM ai_learned_insights
                 WHERE is_active = true
