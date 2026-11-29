@@ -215,6 +215,16 @@ export const fetchMonthConclusion = async (month) => {
   return result.data;
 };
 
+export const fetchNarrative = async (month) => {
+  const result = await axiosClient.get(`/api/finance/conclusion/narrative?month=${encodeURIComponent(month)}`);
+  return result.data;
+};
+
+export const createNarrative = async (month) => {
+  const result = await axiosClient.post('/api/finance/conclusion/narrative', { month }, { timeout: 130000 });
+  return result.data;
+};
+
 export const fetchClosedMonth = async () => {
   const result = await axiosClient.get('/api/finance/conclusion/closed');
   return result.data || null;

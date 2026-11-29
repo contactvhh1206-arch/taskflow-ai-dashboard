@@ -66,6 +66,9 @@ const EXPENSE_KEYWORDS = ['chi phí', 'chi phi', 'lợi nhuận', 'loi nhuan', '
     'hoa hồng', 'hoa hong', 'chi hằng ngày', 'trừ chi', 'tiền chi', 'chi bao nhiêu', 'chi tiêu', 'chi tieu'];
 const detectForecastKeyword = (t) => FORECAST_KEYWORDS.some(k => t.includes(k));
 const detectExpenseKeyword = (t) => EXPENSE_KEYWORDS.some(k => t.includes(k));
+const CONCLUSION_KEYWORDS = ['kết luận', 'ket luan', 'tổng kết', 'tong ket', 'phân tích tháng', 'phan tich thang', 'đánh giá tháng', 'danh gia thang',
+    'vì sao doanh thu', 'vi sao doanh thu', 'tại sao doanh thu', 'tai sao doanh thu', 'nguyên nhân doanh thu', 'do đâu'];
+const detectConclusionKeyword = (t) => CONCLUSION_KEYWORDS.some(k => t.includes(k));
 const canReadFinance = (role) => FINANCE_READ_ROLES.includes(role);
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -249,6 +252,7 @@ module.exports = {
     canReadFinance,
     detectForecastKeyword,
     detectExpenseKeyword,
+    detectConclusionKeyword,
     parseExpenseMonths,
     loadLatestExpenseMonth,
     loadExpenseSummary,
