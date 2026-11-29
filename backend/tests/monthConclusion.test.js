@@ -104,9 +104,10 @@ test('ngày bất thường và ngày chưa có số vào mục cần kiểm tra
 
 test('KPI chỉ tính ngày đã có số, T6–T7 theo chỉ tiêu cuối tuần', () => {
     const rows = [...dailyRows('41', '2026-10-01', '2026-10-31', 100), ...dailyRows('41', '2026-11-01', '2026-11-07', 100)];
-    const c = build('2026-11', '2026-11-07', rows, { kpi: { a: { name: 'DUBAI 41', weekday_target: 100, weekend_target: 250 } } });
+    const c = build('2026-11', '2026-11-07', rows, { kpi: { appliedFrom: '2026-06', data: { a: { name: 'DUBAI 41', weekday_target: 100, weekend_target: 250 } } } });
     close(c.kpi.target, 5 * 100 + 2 * 250);
     assert.strictEqual(c.kpi.pct, 70);
+    assert.strictEqual(c.kpi.appliedFrom, '2026-06');
     assert.strictEqual(build('2026-11', '2026-11-07', rows).kpi, null);
 });
 

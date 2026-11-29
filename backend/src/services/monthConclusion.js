@@ -173,7 +173,7 @@ const unusualDaysOf = (chain, month, lastDay) => datesOfMonth(month).slice(0, la
 const kpiOf = (kpi, byFacility, month, lastDay) => {
     if (!kpi) return null;
     const facilities = [];
-    for (const item of Object.values(kpi)) {
+    for (const item of Object.values(kpi.data)) {
         const code = String(item?.name || '').normalize('NFC').trim().toUpperCase().replace(/^DUBAI\s*/, '');
         const series = byFacility[code];
         if (!series) continue;
@@ -187,7 +187,7 @@ const kpiOf = (kpi, byFacility, month, lastDay) => {
     if (!facilities.length) return null;
     const target = sum(facilities.map(f => f.target));
     const actual = sum(facilities.map(f => f.actual));
-    return { target, actual, pct: round1((actual / target) * 100), facilities: facilities.sort((a, b) => a.pct - b.pct) };
+    return { target, actual, appliedFrom: kpi.appliedFrom, pct: round1((actual / target) * 100), facilities: facilities.sort((a, b) => a.pct - b.pct) };
 };
 
 const isCommission = (category) => /^hh/i.test(String(category || '').trim());
@@ -343,7 +343,7 @@ const writeChecks = (c) => {
 };
 
 // rows: [{date, facility_code, revenue, tickets, from_file}]; sources: kết quả compareSourcesWithPrevious;
-// expenses: {daily, items}; kpi: dữ liệu kpi_settings của đúng tháng; snapshots: bản dự đoán đã lưu (loại 'seasonal')
+// expenses: {daily, items}; kpi: {appliedFrom, data} đang áp dụng cho tháng đó; snapshots: bản dự đoán đã lưu (loại 'seasonal')
 function buildMonthConclusion({ month, today, rows, sources = [], expenses = null, kpi = null, snapshots = [], flatBandPct }) {
     const known = (rows || []).filter(r => r.date <= today);
     const byFacility = indexRows(known);

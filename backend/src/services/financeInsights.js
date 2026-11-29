@@ -4,6 +4,7 @@ const pool = require('../config/database');
 const { buildRevenueForecast, addMonths, DEFAULT_FLAT_BAND_PCT } = require('./revenueForecast');
 const { compareSourcesWithPrevious } = require('./revenueSources');
 const { buildMonthConclusion } = require('./monthConclusion');
+const { loadKpiForMonth } = require('./kpiSettings');
 
 // Khớp quyền mở tab "Tổng quan doanh thu" ở frontend
 const FINANCE_READ_ROLES = ['SUPER_ADMIN', 'VICE_PRESIDENT', 'FINANCE_DEPT', 'DEPARTMENT_HEAD'];
@@ -117,13 +118,6 @@ const loadExpenseSummary = async (months) => {
 const HISTORY_START = '2025-01-01'; // Tháng đầu tiên có file tổng trên Hub
 
 // KPI chỉ lấy khi có cài đặt của đúng tháng, không mượn tháng khác
-const loadKpi = async (month) => {
-    const applyMonth = `${Number(month.slice(5))}/${month.slice(0, 4)}`;
-    const { rows } = await pool.query('SELECT data FROM kpi_settings WHERE apply_month = $1 LIMIT 1', [applyMonth]);
-    if (!rows[0]) return null;
-    return typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
-};
-
 const loadSnapshots = async (month) => {
     try {
         const { rows } = await pool.query(
@@ -155,7 +149,7 @@ const loadSourceRows = async (months) => {
 const computeConclusion = async (month) => {
     const previous = addMonths(month, -1);
     const [rows, flatBandPct, kpi, snapshots, expenses, src] = await Promise.all([
-        loadForecastRows(HISTORY_START), loadFlatBand(), loadKpi(month), loadSnapshots(month),
+        loadForecastRows(HISTORY_START), loadFlatBand(), loadKpiForMonth(month), loadSnapshots(month),
         loadExpenseSummary([month, previous]), loadSourceRows([month, previous]),
     ]);
     const sources = compareSourcesWithPrevious(src.tickets, src.days, { month, previous, serviceTypes: src.serviceTypes });
