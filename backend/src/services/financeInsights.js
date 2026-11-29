@@ -1,7 +1,9 @@
 // Đọc số cho bộ dự đoán và viết các khối dữ liệu cho Cố vấn AI.
 // Cố vấn AI chỉ đọc số code đã tính, không tự tính dự đoán hay cộng lại chi phí.
 const pool = require('../config/database');
-const { buildRevenueForecast, DEFAULT_FLAT_BAND_PCT } = require('./revenueForecast');
+const { buildRevenueForecast, addMonths, DEFAULT_FLAT_BAND_PCT } = require('./revenueForecast');
+const { compareSourcesWithPrevious } = require('./revenueSources');
+const { buildMonthConclusion } = require('./monthConclusion');
 
 // Khớp quyền mở tab "Tổng quan doanh thu" ở frontend
 const FINANCE_READ_ROLES = ['SUPER_ADMIN', 'VICE_PRESIDENT', 'FINANCE_DEPT', 'DEPARTMENT_HEAD'];
@@ -17,7 +19,7 @@ const facilityCodeFromName = (name) => String(name || '').normalize('NFC').trim(
 const loadForecastRows = async (fromDate) => {
     const [finance, reports] = await Promise.all([
         pool.query(
-            `SELECT to_char(date, 'YYYY-MM-DD') AS date, facility_code, ticket_revenue::float AS revenue, ticket_count AS tickets
+            `SELECT to_char(date, 'YYYY-MM-DD') AS date, facility_code, ticket_revenue::float AS revenue, ticket_count AS tickets, true AS from_file
              FROM finance_daily WHERE date >= $1::date`, [fromDate]),
         pool.query('SELECT date, data FROM daily_financial_reports WHERE date >= $1', [fromDate]),
     ]);
@@ -108,6 +110,55 @@ const loadExpenseSummary = async (months) => {
     return { daily: daily.rows, items: items.rows };
 };
 
+// --- Kết luận tháng ---
+const HISTORY_START = '2025-01-01'; // Tháng đầu tiên có file tổng trên Hub
+
+// KPI chỉ lấy khi có cài đặt của đúng tháng, không mượn tháng khác
+const loadKpi = async (month) => {
+    const applyMonth = `${Number(month.slice(5))}/${month.slice(0, 4)}`;
+    const { rows } = await pool.query('SELECT data FROM kpi_settings WHERE apply_month = $1 LIMIT 1', [applyMonth]);
+    if (!rows[0]) return null;
+    return typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data;
+};
+
+const loadSnapshots = async (month) => {
+    try {
+        const { rows } = await pool.query(
+            `SELECT to_char(made_on, 'YYYY-MM-DD') AS made_on, target_month, facility_code, forecast::float AS forecast,
+                    low::float AS low, high::float AS high
+             FROM finance_forecast_snapshots WHERE method = 'seasonal' AND target_month = $1`, [month]);
+        return rows;
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return [];
+        throw e;
+    }
+};
+
+const loadSourceRows = async (months) => {
+    const [tickets, days, services] = await Promise.all([
+        pool.query(
+            `SELECT month, facility_code, ticket_type, promo_code, km_kind,
+                    SUM(ticket_count)::int AS ticket_count, SUM(revenue)::float AS revenue
+             FROM finance_ticket_daily WHERE month = ANY($1)
+             GROUP BY month, facility_code, ticket_type, promo_code, km_kind`, [months]),
+        pool.query(
+            `SELECT month, facility_code, COUNT(*) FILTER (WHERE ticket_revenue > 0)::int AS days
+             FROM finance_daily WHERE month = ANY($1) GROUP BY month, facility_code`, [months]),
+        pool.query(`SELECT DISTINCT ticket_type FROM finance_ticket_prices WHERE kind = 'service'`),
+    ]);
+    return { tickets: tickets.rows, days: days.rows, serviceTypes: services.rows.map(r => r.ticket_type) };
+};
+
+const computeConclusion = async (month) => {
+    const previous = addMonths(month, -1);
+    const [rows, flatBandPct, kpi, snapshots, expenses, src] = await Promise.all([
+        loadForecastRows(HISTORY_START), loadFlatBand(), loadKpi(month), loadSnapshots(month),
+        loadExpenseSummary([month, previous]), loadSourceRows([month, previous]),
+    ]);
+    const sources = compareSourcesWithPrevious(src.tickets, src.days, { month, previous, serviceTypes: src.serviceTypes });
+    return buildMonthConclusion({ month, today: vietnamToday(), rows, sources, expenses, kpi, snapshots, flatBandPct });
+};
+
 // --- Viết khối dữ liệu ---
 const fmt = (v) => (v === null || v === undefined ? 'không có' : Math.round(v).toLocaleString('vi-VN'));
 const fmtPct = (v) => (v === null || v === undefined ? 'không có' : `${v > 0 ? '+' : ''}${v}%`);
@@ -192,6 +243,9 @@ module.exports = {
     FINANCE_READ_ROLES,
     TABLE_MISSING,
     computeForecast,
+    computeConclusion,
+    loadSourceRows,
+    vietnamToday,
     canReadFinance,
     detectForecastKeyword,
     detectExpenseKeyword,
