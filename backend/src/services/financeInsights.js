@@ -176,6 +176,8 @@ const formatMonthForecast = (m) => {
     for (const r of m.facilities) {
         lines.push(`| ${r.facility} | ${fmt(r.done)} | ${r.daysWithData} | ${fmt(r.forecast)} | ${fmt(r.lastYear)} | ${fmtPct(r.yoyPct)} | ${trendLabel(r.trend)} | ${fmt(r.needPerDay)} | ${r.shortTicketsPerDay === null ? 'không có' : Math.ceil(r.shortTicketsPerDay)} |`);
     }
+    const ranked = m.facilities.filter(r => Number.isFinite(r.yoyPct)).sort((a, b) => b.yoyPct - a.yoyPct);
+    if (ranked.length > 1) lines.push(`Thứ tự dự đoán so năm trước, cao xuống thấp (đã tính sẵn, không tự xếp hạng): ${ranked.map(r => `${r.facility} ${fmtPct(r.yoyPct)}`).join('; ')}.`);
     const missing = m.facilities.filter(r => r.missingDates.length);
     if (missing.length) lines.push(`Ngày chưa nhập số, không tính vào trung bình: ${missing.map(r => `${r.facility} (${r.missingDates.join(', ')})`).join('; ')}.`);
     return lines.join('\n');

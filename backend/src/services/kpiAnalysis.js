@@ -74,8 +74,19 @@ const comparisonLines = (list) => {
         `- Chỉ tiêu cuối tuần so với ngày thường: ${withTarget.map(f => `${f.name} ${f.uplift === null ? 'không có' : `${f.uplift >= 0 ? '+' : ''}${pctText(f.uplift)}`}`).join('; ')}.`,
     ];
     if (byPct.length) lines.push(`- Đạt chỉ tiêu các ngày đã có số, cao xuống thấp: ${byPct.map(f => `${f.name} ${pctText(f.pctDone)}`).join('; ')}.`);
-    lines.push(`- Cộng các cơ sở trên: chỉ tiêu cả tháng ${num(total('monthTarget'))}, doanh thu ${num(total('actual'))}`
-        + (total('doneTarget') ? `, đạt ${pctText((total('actual') / total('doneTarget')) * 100)} chỉ tiêu các ngày đã có số` : '') + '.');
+    if (byPct.length) {
+        const gaps = byPct.map(f => ({ ...f, gap: f.actual - f.doneTarget })).sort((a, b) => b.gap - a.gap);
+        const listOf = (items) => (items.length ? items.map(f => `${f.name} ${f.gap > 0 ? '+' : ''}${num(f.gap)}`).join('; ') : 'không có');
+        lines.push(`- Vượt chỉ tiêu các ngày đã có số (đủ mọi cơ sở vượt): ${listOf(gaps.filter(f => f.gap >= 0))}.`);
+        lines.push(`- Hụt chỉ tiêu các ngày đã có số (đủ mọi cơ sở hụt): ${listOf(gaps.filter(f => f.gap < 0).reverse())}.`);
+        const actual = total('actual');
+        lines.push(`- Cộng các cơ sở trên: doanh thu ${num(actual)} / chỉ tiêu các ngày đã có số ${num(total('doneTarget'))} = ${pctText((actual / total('doneTarget')) * 100)}.`);
+        lines.push(`- Cộng các cơ sở trên: doanh thu ${num(actual)} / chỉ tiêu cả tháng ${num(total('monthTarget'))} = ${pctText((actual / total('monthTarget')) * 100)}.`);
+    } else {
+        lines.push(`- Cộng các cơ sở trên: chỉ tiêu cả tháng ${num(total('monthTarget'))}, chưa có doanh thu.`);
+    }
+    const chasing = withTarget.filter(f => f.days && f.missing.length && f.pctMonth < 100);
+    if (chasing.length) lines.push(`- Mức cần mỗi ngày so với chỉ tiêu các ngày chưa có số: ${chasing.map(f => `${f.name} ${num(f.needPerDay)} (${f.needPerDay > f.missingTarget ? 'CAO HƠN' : 'KHÔNG cao hơn'} ${num(f.missingTarget)})`).join('; ')}.`);
     return lines;
 };
 
@@ -106,7 +117,7 @@ const formatKpiAnalysis = ({ year, month, today, appliedFrom, facilities, report
     }
     lines.push(...comparisonLines(list));
     lines.push('---');
-    lines.push('[LƯU Ý CHO AI] Chép nguyên số ở trên. KHÔNG tự chia trung bình, KHÔNG tự xếp hạng, KHÔNG tự tính phần trăm hay khoảng phần trăm ngoài mục SO SÁNH ĐÃ TÍNH SẴN. Chỉ đề xuất hành động khi sếp hỏi đánh giá, phương án hoặc tư vấn; đề xuất dựa trên số ở trên.');
+    lines.push('[LƯU Ý CHO AI] Chép nguyên số ở trên. KHÔNG tự chia trung bình, KHÔNG tự xếp hạng, KHÔNG tự tính phần trăm hay khoảng phần trăm ngoài mục SO SÁNH ĐÃ TÍNH SẴN. Mỗi phần trăm phải đi với đúng hai số của dòng chứa nó. Chỉ đề xuất hành động khi sếp hỏi đánh giá, phương án hoặc tư vấn; đề xuất dựa trên số ở trên.');
     return lines.join('\n');
 };
 
