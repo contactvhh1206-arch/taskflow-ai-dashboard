@@ -54,7 +54,8 @@ test('bài có số lạ: yêu cầu viết lại một lần', async () => {
 
 test('vẫn sai sau hai lần hoặc bị cắt ngang thì không dùng bài đó', async () => {
     await assert.rejects(writeNarrative({ block, call: async () => ok('Tăng 77%') }), e => e.rejected && /77/.test(e.message) && e.usage.total_tokens === 30);
-    await assert.rejects(writeNarrative({ block, call: async () => ({ text: 'Nhận định', cut: true, usage: {} }) }), e => e.rejected);
+    await assert.rejects(writeNarrative({ block, call: async () => ({ text: 'Nhận định', cut: true, usage: {} }) }), e => e.rejected && /hết mức độ dài/.test(e.message));
+    await assert.rejects(writeNarrative({ block, call: async () => ({ text: '', cut: false, finish: 'stop', usage: {} }) }), e => e.rejected && /trả lời trống \(stop\)/.test(e.message));
 });
 
 test('số đổi thì dấu vết đổi', () => {
