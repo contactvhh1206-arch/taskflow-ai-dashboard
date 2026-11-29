@@ -1,45 +1,16 @@
 const cron = require('node-cron');
 const pool = require('../config/database');
 const ragService = require('../services/ragService');
+const { userLines, buildExtractionPrompt, acceptInsights } = require('../services/lessonExtraction');
 
 /**
  * Hàm trích xuất bài học từ một session chat cụ thể.
  * Gọi LLM với model rẻ để phân tích hội thoại và rút ra tri thức tái sử dụng.
  */
 const extractInsightsFromSession = async (session, messages) => {
-    const chatLog = messages
-        .map(m => `${m.role === 'user' ? 'QUẢN LÝ' : 'CỐ VẤN AI'}: ${m.content}`)
-        .join('\n\n');
-
-    const prompt = `Bạn là AI chuyên phân tích hội thoại quản trị vận hành. Đọc cuộc trò chuyện dưới đây giữa quản lý và Cố vấn AI của hệ thống chuỗi cơ sở Hub Dubai.
-
-NHIỆM VỤ: Trích xuất các BÀI HỌC, QUY TẮC, CHỈ THỊ, KINH NGHIỆM có giá trị để áp dụng cho các tình huống tương tự trong tương lai.
-
-CHỈ trích xuất nếu hội thoại chứa một trong các dạng sau:
-1. Chỉ thị mới từ sếp (ví dụ: "Từ nay khi sự cố X xảy ra thì phải làm Y")
-2. Phương án kinh doanh đã được sếp phê duyệt/áp dụng
-3. Kinh nghiệm xử lý sự cố thực tế
-4. Quy tắc/ưu tiên vận hành được đề cập
-5. Sở thích/phong cách quản lý của sếp (ví dụ: "tôi muốn xem dạng bảng", "luôn báo số liệu từng cơ sở riêng")
-
-KHÔNG trích xuất: câu hỏi số liệu thông thường (doanh thu bao nhiêu, ai nghỉ...), lời chào hỏi, hoặc thông tin không có giá trị tái sử dụng.
-
-Trả về JSON theo đúng định dạng sau (KHÔNG thêm text ngoài JSON):
-{
-  "insights": [
-    {
-      "text": "Mô tả bài học/chỉ thị ngắn gọn, rõ ràng, có thể tái sử dụng ngay (1-3 câu)",
-      "category": "operations|revenue|directive|incident|preference",
-      "importance": 7
-    }
-  ]
-}
-
-Nếu không có bài học giá trị, trả về: {"insights": []}
-
---- CUỘC TRÒ CHUYỆN ---
-${chatLog}
---- KẾT THÚC ---`;
+    const lines = userLines(messages);
+    if (lines.length === 0) return [];
+    const prompt = buildExtractionPrompt(lines);
 
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
@@ -68,7 +39,7 @@ ${chatLog}
 
     try {
         const parsed = JSON.parse(data.choices[0].message.content);
-        return Array.isArray(parsed.insights) ? parsed.insights : [];
+        return acceptInsights(parsed.insights, lines);
     } catch (e) {
         // Ném lỗi để session KHÔNG bị đánh dấu đã xử lý — sẽ được thử lại đêm sau
         throw new Error(`JSON parse error từ LLM (có thể bị cắt cụt): ${e.message}`);
@@ -140,8 +111,8 @@ const runLearningJob = async (hoursBack = 24) => {
 
                         await pool.query(`
                             INSERT INTO ai_learned_insights
-                                (insight_text, embedding, category, importance, source_session_id, source_user_id, source_facility_id)
-                            VALUES ($1, $2::vector, $3, $4, $5, $6, $7)
+                                (insight_text, embedding, category, importance, source_session_id, source_user_id, source_facility_id, is_active)
+                            VALUES ($1, $2::vector, $3, $4, $5, $6, $7, false) -- chờ ADMIN duyệt ở màn Bài học AI
                         `, [
                             insight.text.trim(),
                             formatEmbedding,

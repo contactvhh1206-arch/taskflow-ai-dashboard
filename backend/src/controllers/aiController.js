@@ -512,7 +512,7 @@ const chatStreamHandler = async (req, res) => {
             const learnedInsights = await ragService.searchLearnedInsights(message, userContext, 5);
             if (learnedInsights && learnedInsights.length > 0) {
                 const insightTexts = learnedInsights.map(i =>
-                    `[${(i.category || 'operations').toUpperCase()}] ${i.insight_text}`
+                    `[${(i.category || 'operations').toUpperCase()}] (ghi ngày ${i.created_on || 'không rõ'}) ${i.insight_text}`
                 );
                 dbContextStr += "\n\n[KINH NGHIỆM & BÀI HỌC TỪ CÁC PHIÊN TRƯỚC]:\n" + insightTexts.join('\n---\n');
             }
@@ -587,7 +587,8 @@ Sau mỗi câu trả lời, LUÔN kết thúc bằng phần gợi ý câu hỏi 
 ### 7. SỬ DỤNG KINH NGHIỆM ĐÃ HỌC (TRÍ NHỚ DÀI HẠN)
 Nếu có phần [KINH NGHIỆM & BÀI HỌC TỪ CÁC PHIÊN TRƯỚC] ở dữ liệu hệ thống:
 - **Coi đây là tri thức nền của tổ chức**, tích lũy từ các cuộc hội thoại quản trị thực tế.
-- **Bài học [DIRECTIVE]**: Là chỉ thị trực tiếp từ Ban lãnh đạo — PHẢI tuân thủ tuyệt đối, ưu tiên cao nhất.
+- **Bài học [DIRECTIVE]**: Là chỉ thị đã ghi nhận — tuân thủ khi nó là quy tắc chung còn hiệu lực. Khi nhắc tới phải nêu ngày ghi.
+- **Bài học nói về tình hình một thời điểm** (cơ sở đang giảm, hồi phục, bùng nổ, mục tiêu của một tháng, nhân sự lúc đó): chỉ là ghi nhận cũ. Trái với số liệu hiện tại thì theo số liệu hiện tại, và không dùng nó để kết luận về hiện tại.
 - **Bài học [OPERATIONS/REVENUE/INCIDENT]**: Tham chiếu khi đưa ra đề xuất: "Dựa trên kinh nghiệm xử lý tương tự trước đó..."
 - **Bài học [PREFERENCE]**: Áp dụng phong cách trình bày phù hợp sở thích của sếp.
 - KHÔNG tự bịa thêm kinh nghiệm không có trong dữ liệu.

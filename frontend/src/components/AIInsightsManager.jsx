@@ -119,7 +119,7 @@ export default function AIInsightsManager({ showToast }) {
                         Quản lý Bài học AI
                     </h2>
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                        Các tri thức được Cố vấn AI tự trích xuất từ lịch sử hội thoại quản trị.
+                        Bài học mới được rút từ lời người dùng mỗi đêm, phải bấm Duyệt mới có hiệu lực.
                         Tổng cộng <span className="font-semibold text-indigo-600 dark:text-indigo-400">{pagination.total}</span> bài học.
                     </p>
                 </div>
@@ -157,7 +157,7 @@ export default function AIInsightsManager({ showToast }) {
                 >
                     <option value="">Tất cả trạng thái</option>
                     <option value="true">✅ Đang hoạt động</option>
-                    <option value="false">⏸ Đã vô hiệu hoá</option>
+                    <option value="false">⏸ Chờ duyệt / đã tắt</option>
                 </select>
 
                 {(filterCategory || filterActive !== '') && (
@@ -181,7 +181,7 @@ export default function AIInsightsManager({ showToast }) {
                 <div className="flex flex-col items-center justify-center py-20 text-gray-400">
                     <span className="material-symbols-outlined text-5xl mb-3 text-gray-300">psychology_alt</span>
                     <p className="text-sm font-medium">Chưa có bài học nào.</p>
-                    <p className="text-xs mt-1">Cron sẽ trích xuất bài học từ đêm nay.</p>
+                    <p className="text-xs mt-1">Bài học mới được rút lúc 2 giờ sáng.</p>
                 </div>
             ) : (
                 <div className="space-y-3">
@@ -214,7 +214,7 @@ export default function AIInsightsManager({ showToast }) {
                                                 : 'bg-gray-200 text-gray-500 dark:bg-gray-800 dark:text-gray-500'
                                         }`}>
                                             <span className="material-symbols-outlined text-[12px]">{insight.is_active ? 'check_circle' : 'pause_circle'}</span>
-                                            {insight.is_active ? 'Hoạt động' : 'Vô hiệu'}
+                                            {insight.is_active ? 'Hoạt động' : 'Chờ duyệt / đã tắt'}
                                         </span>
                                         {/* Directive global flag */}
                                         {insight.category === 'directive' && (
@@ -230,7 +230,7 @@ export default function AIInsightsManager({ showToast }) {
                                         <button
                                             onClick={() => handleToggle(insight.id)}
                                             disabled={isBeingToggled || isBeingDeleted}
-                                            title={insight.is_active ? 'Vô hiệu hoá' : 'Kích hoạt'}
+                                            title={insight.is_active ? 'Vô hiệu hoá' : 'Duyệt để Cố vấn AI dùng bài này'}
                                             className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                                                 insight.is_active
                                                     ? 'bg-amber-100 hover:bg-amber-200 text-amber-700 dark:bg-amber-900/30 dark:hover:bg-amber-900/50 dark:text-amber-400'
@@ -244,7 +244,7 @@ export default function AIInsightsManager({ showToast }) {
                                                     {insight.is_active ? 'pause_circle' : 'play_circle'}
                                                 </span>
                                             )}
-                                            {insight.is_active ? 'Vô hiệu' : 'Kích hoạt'}
+                                            {insight.is_active ? 'Vô hiệu' : 'Duyệt'}
                                         </button>
 
                                         <button
