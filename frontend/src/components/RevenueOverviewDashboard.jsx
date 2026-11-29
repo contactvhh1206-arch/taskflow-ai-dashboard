@@ -1,6 +1,7 @@
 ﻿import React from 'react';
 import HeatmapKPI from './HeatmapKPI';
 import RevenueSummaryCharts from './RevenueSummaryCharts';
+import MonthConclusionPanel from './MonthConclusionPanel';
 import RevenueForecastPanel from './RevenueForecastPanel';
 import RevenueSourcesPanel from './RevenueSourcesPanel';
 import AIBatchPreviewModal from './AIBatchPreviewModal';
@@ -361,6 +362,8 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
                 {aiError && <div className="text-red-500 text-xs mt-1 font-medium">{aiError}</div>}
              </div>
            </div>
+
+           <MonthConclusionPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} />
 
            <RevenueForecastPanel user={user} refreshToggle={refreshToggle} />
 

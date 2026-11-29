@@ -260,7 +260,7 @@ router.get('/conclusion/closed', authGuard, requireRoles(...READ_ROLES), async (
         const current = vietnamToday().slice(0, 7);
         for (const month of [current, addMonths(current, -1)]) {
             const c = await computeConclusion(month);
-            if (c.status === 'final') return res.json({ success: true, data: { month, summary: c.summary[0] } });
+            if (c.status === 'final') return res.json({ success: true, data: { month } });
         }
         res.json({ success: true, data: null });
     } catch (e) {
