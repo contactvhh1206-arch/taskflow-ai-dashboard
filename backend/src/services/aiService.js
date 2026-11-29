@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const taskService = require('./taskService');
+const { loadKpiForMonth } = require('./kpiSettings');
 
 // ==============================================================================
 // BỘ GIẢI PHẠM VI CƠ SỞ CHO AI (AI FACILITY SCOPE RESOLVER)
@@ -804,19 +805,14 @@ const processToolCall = async (functionName, functionArgs, userContext) => {
                 const targetYear = (functionArgs && functionArgs.year) ? Number(functionArgs.year) : now.getFullYear();
                 const applyMonthStr = `${targetMonth}/${targetYear}`;
 
-                // 1. Lấy KPI settings theo tháng
-                const kpiRes = await pool.query(
-                    'SELECT data FROM kpi_settings WHERE apply_month = $1 LIMIT 1',
-                    [applyMonthStr]
-                );
+                // 1. Lấy KPI đang áp dụng cho tháng (không đổi thì dùng tiếp bản trước)
+                const kpi = await loadKpiForMonth(`${targetYear}-${String(targetMonth).padStart(2, '0')}`);
 
-                if (!kpiRes.rows || kpiRes.rows.length === 0) {
+                if (!kpi) {
                     return `Hệ thống báo cáo: Chưa có cấu hình KPI cho tháng ${applyMonthStr}. Vui lòng yêu cầu bộ phận phụ trách thiết lập chỉ tiêu.`;
                 }
 
-                const kpiData = typeof kpiRes.rows[0].data === 'string'
-                    ? JSON.parse(kpiRes.rows[0].data)
-                    : kpiRes.rows[0].data;
+                const kpiData = kpi.data;
 
                 // 2. Phân quyền: Lãnh đạo thấy tất cả, quản lý cơ sở chỉ thấy của mình
                 const isGlobal = ['SUPER_ADMIN', 'VICE_PRESIDENT', 'ADMIN', 'FINANCE_DEPT', 'DEPARTMENT_HEAD'].includes(userContext.role);
@@ -890,6 +886,7 @@ const processToolCall = async (functionName, functionArgs, userContext) => {
 
                 // 5. Tổng hợp phân tích
                 const resultLines = [`[PHÂN TÍCH KPI DOANH THU THÁNG ${applyMonthStr}]`,
+                    `Chỉ tiêu KPI áp dụng từ tháng ${Number(kpi.appliedFrom.slice(5))}/${kpi.appliedFrom.slice(0, 4)}`,
                     `Tổng số ngày trong tháng: ${totalDaysInMonth} (Ngày thường: ${weekdayCount} | Cuối tuần: ${weekendCount})`,
                     `Ngày đã qua: ${daysPassed} | Ngày còn lại: ${daysRemaining}`,
                     `---`

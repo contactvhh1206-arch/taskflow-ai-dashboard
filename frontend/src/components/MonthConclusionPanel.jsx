@@ -174,6 +174,7 @@ function Details({ c }) {
             <ul className="tabular-nums mt-1">
               {c.kpi.facilities.map(f => <li key={f.facility}>{f.facility}: {fmtPct(f.pct, false)}</li>)}
             </ul>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Chỉ tiêu áp dụng từ {monthLabel(c.kpi.appliedFrom)}.</p>
           </Block>
         )}
 
