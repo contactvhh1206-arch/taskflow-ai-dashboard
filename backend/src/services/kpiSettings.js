@@ -25,6 +25,17 @@ const pickKpi = (rows, month) => {
     return usable[0] || null;
 };
 
+// Cuối tuần của KPI là T6–T7, ngày thường là CN–T5 (theo màn Cài đặt KPI)
+const countKpiDays = (year, month) => {
+    const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    let weekend = 0;
+    for (let d = 1; d <= total; d++) {
+        const dow = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+        if (dow === 5 || dow === 6) weekend++;
+    }
+    return { weekday: total - weekend, weekend };
+};
+
 const loadKpiForMonth = async (month) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null;
     const pool = require('../config/database'); // Nạp khi cần để test pickKpi không cần database
@@ -32,4 +43,4 @@ const loadKpiForMonth = async (month) => {
     return pickKpi(rows, month);
 };
 
-module.exports = { pickKpi, loadKpiForMonth };
+module.exports = { pickKpi, countKpiDays, loadKpiForMonth };
