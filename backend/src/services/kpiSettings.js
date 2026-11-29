@@ -26,12 +26,13 @@ const pickKpi = (rows, month) => {
 };
 
 // Cuối tuần của KPI là T6–T7, ngày thường là CN–T5 (theo màn Cài đặt KPI)
+const isKpiWeekend = (date) => [5, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+
 const countKpiDays = (year, month) => {
     const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
     let weekend = 0;
     for (let d = 1; d <= total; d++) {
-        const dow = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
-        if (dow === 5 || dow === 6) weekend++;
+        if (isKpiWeekend(new Date(Date.UTC(year, month - 1, d)).toISOString().slice(0, 10))) weekend++;
     }
     return { weekday: total - weekend, weekend };
 };
@@ -43,4 +44,4 @@ const loadKpiForMonth = async (month) => {
     return pickKpi(rows, month);
 };
 
-module.exports = { pickKpi, countKpiDays, loadKpiForMonth };
+module.exports = { pickKpi, countKpiDays, isKpiWeekend, loadKpiForMonth };
