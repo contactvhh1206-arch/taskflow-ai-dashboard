@@ -4,6 +4,8 @@
 // rồi nhân theo thứ trong tuần (học từ 6 tháng trước). Càng nhiều ngày có số thì càng dựa vào tháng này.
 // Ngày chưa có số không tính là 0 đồng. Ngày Tết được quy về ngày thường trước khi lấy trung bình.
 
+const { explainForecast } = require('./forecastExplain');
+
 const CORE_FACILITIES = ['41', 'ACE', 'PA']; // Đủ dữ liệu từ 01/2025; PQ, PAK, PAV mở trong năm 2025
 const TET_DATES = ['2025-01-29', '2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03'];
 const TET_BEFORE = 7;
@@ -101,7 +103,7 @@ const baseMonths = (byFacility, targetMonth) => {
         .slice(-3);
 };
 
-const seasonalFactor = (byFacility, targetMonth, window) => {
+const seasonalDetail = (byFacility, targetMonth, window) => {
     const corePerDay = (month) => {
         let sum = 0;
         for (const code of CORE_FACILITIES) {
@@ -114,7 +116,8 @@ const seasonalFactor = (byFacility, targetMonth, window) => {
     const target = corePerDay(lastYear(targetMonth));
     const bases = window.map(m => corePerDay(lastYear(m)));
     if (target === null || !bases.length || bases.some(b => b === null)) return null;
-    return target / (bases.reduce((a, b) => a + b, 0) / bases.length);
+    const base = bases.reduce((a, b) => a + b, 0) / bases.length;
+    return { factor: target / base, target, base, month: lastYear(targetMonth), baseMonths: window.map(lastYear), facilities: CORE_FACILITIES };
 };
 
 const avgTicket = (series, window) => {
@@ -131,11 +134,26 @@ const avgTicket = (series, window) => {
     return tickets ? revenue / tickets : null;
 };
 
+const baseLevel = (series, window) => {
+    const months = window.filter(m => isFullMonth(series, m)).map(m => {
+        const days = monthDays(series, m);
+        return { month: m, perDay: normalPerDay(series, days), days: days.length, tetDays: days.filter(isTetDay).length };
+    });
+    if (!months.length) return null;
+    return { months, perDay: months.reduce((a, x) => a + x.perDay, 0) / months.length };
+};
+
 const projectMonth = (series, month, window, factor) => {
-    const usable = window.filter(m => isFullMonth(series, m));
-    if (!usable.length) return null;
-    const base = usable.reduce((a, m) => a + normalPerDay(series, monthDays(series, m)), 0) / usable.length;
-    return base * monthWeight(month) * (factor === null ? 1 : factor);
+    const level = baseLevel(series, window);
+    return level && level.perDay * monthWeight(month) * (factor === null ? 1 : factor);
+};
+
+// Số gốc để giải thích; năm trước chỉ lấy khi đủ mọi tháng gốc
+const seasonalBasis = (series, window) => {
+    const level = baseLevel(series, window);
+    if (!level) return null;
+    const before = baseLevel(series, level.months.map(x => lastYear(x.month)));
+    return { ...level, lastYearPerDay: before && before.months.length === level.months.length ? before.perDay : null };
 };
 
 // Hệ số theo thứ (0 = CN), học từ 6 tháng trước tháng cần đoán; thiếu số thì coi mọi ngày như nhau
@@ -164,13 +182,25 @@ const projectCurrentMonth = (series, month, days, window, factor) => {
     const all = datesOfMonth(month);
     const known = new Set(days);
     const done = monthRevenue(series, month);
-    let level = done / sumWeight(days);
+    const own = done / sumWeight(days);
+    let level = own;
+    let ownShare = 1;
+    let priorLevel = null;
     const prior = factor === null ? null : projectMonth(series, month, window, factor);
     if (prior !== null) {
-        const share = days.length / (days.length + PRIOR_WEIGHT_DAYS);
-        level = share * level + (1 - share) * (prior / sumWeight(all));
+        ownShare = days.length / (days.length + PRIOR_WEIGHT_DAYS);
+        priorLevel = prior / sumWeight(all);
+        level = ownShare * own + (1 - ownShare) * priorLevel;
     }
-    return done + level * sumWeight(all.filter(d => !known.has(d)));
+    const restDates = all.filter(d => !known.has(d));
+    const restWeight = sumWeight(restDates);
+    return {
+        forecast: done + level * restWeight,
+        basis: {
+            rest: level * restWeight, restDays: restDates.length, ownShare, ownRest: own * restWeight,
+            priorRest: priorLevel === null ? null : priorLevel * restWeight, weekdayAdjusted: factors !== null,
+        },
+    };
 };
 
 const forecastFacility = (code, series, month, ctx) => {
@@ -178,9 +208,9 @@ const forecastFacility = (code, series, month, ctx) => {
     const days = monthDays(series, month);
     const done = monthRevenue(series, month);
     const useActual = days.length >= NOWCAST_MIN_DAYS;
-    const forecast = useActual
+    const { forecast, basis } = useActual
         ? projectCurrentMonth(series, month, days, window, factor)
-        : projectMonth(series, month, window, factor);
+        : { forecast: projectMonth(series, month, window, factor), basis: seasonalBasis(series, window) };
     const total = daysInMonth(month);
     const remaining = total - days.length;
     const lyMonth = lastYear(month);
@@ -218,6 +248,7 @@ const forecastFacility = (code, series, month, ctx) => {
         needPerDay,
         shortTicketsPerDay,
         ticketPrice,
+        basis,
     };
 };
 
@@ -272,18 +303,22 @@ const chainRow = (rows, month, flatBandPct) => {
 
 const forecastMonth = (byFacility, month, flatBandPct) => {
     const window = baseMonths(byFacility, month);
-    const factor = seasonalFactor(byFacility, month, window);
+    const detail = seasonalDetail(byFacility, month, window);
+    const factor = detail && detail.factor;
     const ctx = { window, factor, flatBandPct };
     const raw = Object.keys(byFacility).sort().map(code => forecastFacility(code, byFacility[code], month, ctx));
-    return {
+    const result = {
         month,
         daysInMonth: daysInMonth(month),
+        weight: monthWeight(month),
         hasTet: monthHasTet(month),
         baseMonths: window,
         seasonalFactor: factor,
+        seasonalDetail: detail,
         chain: withBand(chainRow(raw, month, flatBandPct), month, 'chain'),
         facilities: raw.map(r => withBand(r, month, 'facility')),
     };
+    return { ...result, why: explainForecast(result) };
 };
 
 // 7 ngày gần nhất so với TB 7 ngày của 4 tuần trước đó; phải đủ số và không vướng Tết

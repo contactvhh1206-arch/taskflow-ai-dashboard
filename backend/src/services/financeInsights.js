@@ -1,6 +1,7 @@
 // Đọc số cho bộ dự đoán và viết các khối dữ liệu cho Cố vấn AI.
 // Cố vấn AI chỉ đọc số code đã tính, không tự tính dự đoán hay cộng lại chi phí.
 const pool = require('../config/database');
+const { formatExplain } = require('./forecastExplain');
 const { buildRevenueForecast, addMonths, DEFAULT_FLAT_BAND_PCT } = require('./revenueForecast');
 const { compareSourcesWithPrevious } = require('./revenueSources');
 const { buildMonthConclusion } = require('./monthConclusion');
@@ -180,12 +181,13 @@ const formatMonthForecast = (m) => {
     if (ranked.length > 1) lines.push(`Thứ tự dự đoán so năm trước, cao xuống thấp (đã tính sẵn, không tự xếp hạng): ${ranked.map(r => `${r.facility} ${fmtPct(r.yoyPct)}`).join('; ')}.`);
     const missing = m.facilities.filter(r => r.missingDates.length);
     if (missing.length) lines.push(`Ngày chưa nhập số, không tính vào trung bình: ${missing.map(r => `${r.facility} (${r.missingDates.join(', ')})`).join('; ')}.`);
+    lines.push(...formatExplain(m.why));
     return lines.join('\n');
 };
 
 const formatForecastBlock = (f) => {
     const lines = [
-        `Số liệu có tới ${f.lastDataDate || 'không có'}. Mức "bằng" là lệch trong ±${f.flatBandPct}%. Từng cơ sở dao động nhiều hơn toàn chuỗi, chỉ nên đọc như hướng tham khảo.`,
+        `Số liệu có tới ${f.lastDataDate || 'không có'}. Mức "bằng" là lệch trong ±${f.flatBandPct}%. Từng cơ sở dao động nhiều hơn toàn chuỗi, chỉ nên đọc như hướng tham khảo. Khi được hỏi vì sao ra con số, chỉ dùng phần "Cách ra con số dự đoán" bên dưới.`,
         formatMonthForecast(f.current),
         formatMonthForecast(f.next),
         '### Cảnh báo sớm (7 ngày gần nhất so với trung bình 4 tuần trước)',

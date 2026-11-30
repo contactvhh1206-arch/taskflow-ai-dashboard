@@ -1,4 +1,5 @@
 import React from 'react';
+import ForecastWhy from './ForecastWhy.jsx';
 import { fetchRevenueForecast, saveForecastSettings } from '../services/dataService.js';
 
 // Dự đoán doanh thu: mọi số do backend tính (backend/src/services/revenueForecast.js), màn hình chỉ hiển thị.
@@ -138,6 +139,13 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
       </div>
 
       <p className="text-xs text-gray-600 dark:text-gray-400">{methodNote(m)}{m.hasTet ? ' Tháng có Tết nên khoảng dao động rộng hơn, mức giảm Tết chưa được kiểm chứng nhiều.' : ''}</p>
+
+      {m.why && (
+        <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+          <h4 className="text-base font-bold text-gray-900 dark:text-white mb-3">Vì sao {monthLabel(m.month)} ra {fmt(c.forecast)}</h4>
+          <ForecastWhy why={m.why} />
+        </div>
+      )}
 
       {data.warnings.length > 0 && (
         <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3" role="status">

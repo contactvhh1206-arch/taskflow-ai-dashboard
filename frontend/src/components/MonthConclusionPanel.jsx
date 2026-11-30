@@ -1,4 +1,5 @@
 import React from 'react';
+import ForecastWhy from './ForecastWhy.jsx';
 import { createNarrative, fetchMonthConclusion, fetchNarrative } from '../services/dataService.js';
 
 // Kết luận và phân tích tháng đang tra cứu; mọi số và câu chữ do backend tính (backend/src/services/monthConclusion.js).
@@ -74,6 +75,16 @@ function Contribution({ compare, title }) {
     </Block>
   );
 }
+
+const WhyToggle = ({ title, why }) => (why ? (
+  <details className="group rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+    <summary className="cursor-pointer list-none flex items-center gap-1 text-sm font-bold text-teal-700 dark:text-teal-400">
+      <span className="material-symbols-outlined text-[20px] group-open:rotate-180" aria-hidden="true">expand_more</span>
+      {title}
+    </summary>
+    <div className="mt-3"><ForecastWhy why={why} /></div>
+  </details>
+) : null);
 
 // Nhận định AI: chỉ gọi khi bấm nút; bài đã viết được lưu và dùng lại khi số chưa đổi
 function Narrative({ month, refreshToggle }) {
@@ -283,6 +294,9 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
               note={c.next.yoyPct === null ? 'Chưa so được với năm trước' : `${TREND[c.next.trend]} ${fmtPct(c.next.yoyPct)}, cần ${fmt(c.next.needPerDay)}/ngày để bằng`}
             />
           </div>
+
+          <WhyToggle title={`Vì sao ${monthLabel(c.month)} hướng tới ${fmt(c.outlook.forecast)}`} why={c.outlook.why} />
+          <WhyToggle title={`Vì sao dự đoán ${monthLabel(c.next.month)} là ${fmt(c.next.forecast)}`} why={c.next.why} />
 
           {c.checks.length > 0 && (
             <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">

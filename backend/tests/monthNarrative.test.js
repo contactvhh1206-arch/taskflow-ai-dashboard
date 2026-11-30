@@ -21,7 +21,7 @@ test('khối dữ liệu nói rõ chưa chốt và không có giá trị rỗng'
 });
 
 test('mỗi câu kết luận của hệ thống tự qua được bước kiểm số', () => {
-    for (const line of [...conclusion.summary, ...conclusion.checks]) assert.deepStrictEqual(findUnknownNumbers(line, block), []);
+    for (const line of [...conclusion.summary, ...conclusion.checks, ...conclusion.next.why.steps, ...conclusion.next.why.risks]) assert.deepStrictEqual(findUnknownNumbers(line, block), []);
 });
 
 test('bắt số lạ, phần trăm lạ và số tự làm tròn', () => {
