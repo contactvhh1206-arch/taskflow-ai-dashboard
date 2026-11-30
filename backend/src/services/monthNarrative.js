@@ -1,5 +1,6 @@
 // Nhận định bằng chữ cho kết luận tháng. AI chỉ được dùng số code đã tính; số lạ thì bỏ bài viết.
 const crypto = require('crypto');
+const { formatExplain } = require('./forecastExplain');
 
 const MAX_ATTEMPTS = 2;
 const TIMEOUT_MS = 60000;
@@ -34,13 +35,13 @@ const formatConclusionBlock = (c) => {
     if (c.unusualDays.length) lines.push(`Ngày lệch nhiều so với cùng thứ: ${c.unusualDays.map(d => `${dayLabel(d.date)} ${fmt(d.revenue)} (${pctText(d.changePct)})`).join('; ')}.`);
     if (c.coreHistory && c.coreHistory.total >= 3) lines.push(`Riêng 41, ACE, PA: hạng ${c.coreHistory.rank}/${c.coreHistory.total} tháng theo trung bình/ngày. PQ, PAK, PAV mở trong năm 2025.`);
     if (c.kpi) lines.push(`KPI: toàn chuỗi ${pctText(c.kpi.pct).replace('+', '')}; ${c.kpi.facilities.map(f => `${f.facility} ${pctText(f.pct).replace('+', '')}`).join('; ')}.`);
-    if (c.sources.length) lines.push(`Nguồn khách so với tháng trước (trung bình/ngày): ${c.sources.slice(0, 6).map(s => `${s.label} ${fmt(s.perDay)} (${pctText(s.changePct)})`).join('; ')}.`);
+    if (c.sources.length) lines.push(`Nguồn khách so với tháng trước: ${c.sources.slice(0, 6).map(s => `${s.label} ${fmt(s.perDay)}/ngày (${pctText(s.changePct)})`).join('; ')}.`);
     if (c.expenses) lines.push(`Chi phát sinh ${fmt(c.expenses.expense)} (${pctText(c.expenses.ratioPct).replace('+', '')} doanh thu, tháng trước ${pctText(c.expenses.previousRatioPct).replace('+', '')}), hoa hồng ${fmt(c.expenses.commission)}, doanh thu trừ chi phát sinh ${fmt(c.expenses.net)}. CHƯA gồm lương và mặt bằng nên KHÔNG phải lợi nhuận.`);
     if (c.forecastReview) {
         const r = c.forecastReview;
         lines.push(`Dự đoán đầu tháng ${fmt(r.forecast)} (${r.source === 'saved' ? 'bản đã lưu' : 'số tính lại'}), ${c.status === 'final' ? 'thực tế' : 'đang hướng tới'} ${fmt(r.actual)}, lệch ${pctText(r.errorPct)}. Lệch theo cơ sở: ${r.facilities.map(f => `${f.facility} ${signed(f.gap)}`).join('; ')}.`);
     }
-    lines.push(`Dự đoán ${monthLabel(c.next.month)}: ${fmt(c.next.forecast)}, khoảng ${fmt(c.next.low)} đến ${fmt(c.next.high)}, so năm trước ${pctText(c.next.yoyPct)}, cần ${fmt(c.next.needPerDay)}/ngày để bằng năm trước.`);
+    lines.push(`Dự đoán ${monthLabel(c.next.month)}: ${fmt(c.next.forecast)}, khoảng ${fmt(c.next.low)} đến ${fmt(c.next.high)}, so năm trước ${pctText(c.next.yoyPct)}, cần ${fmt(c.next.needPerDay)}/ngày để bằng năm trước.`, ...formatExplain(c.next.why));
     return lines.join('\n');
 };
 
@@ -77,9 +78,11 @@ QUY TẮC BẮT BUỘC:
 2. Không khẳng định nguyên nhân mà dữ liệu không nói. Viết "có thể do..." và nêu cách kiểm tra. Cấm nhắc thời tiết, sự kiện, tin tức bên ngoài, tên người.
 3. "Doanh thu trừ chi phát sinh" không phải lợi nhuận.
 4. Nếu dữ liệu ghi CHƯA CHỐT thì nói rõ là tạm tính.
-5. Không lặp lại nguyên phần "Kết luận hệ thống"; hãy nói điều đó có nghĩa gì.
-ĐỊNH DẠNG: văn bản thường, không bảng, không dấu **, không quá 220 từ, gồm 3 phần có tiêu đề đúng như sau:
+5. Phần vì sao dự đoán: giải thích bằng "Cách ra con số dự đoán", nói yếu tố nào kéo lên, yếu tố nào kéo xuống, và điều dễ làm sai nhất.
+6. Không lặp lại nguyên phần "Kết luận hệ thống"; hãy nói điều đó có nghĩa gì.
+ĐỊNH DẠNG: văn bản thường, không bảng, không dấu **, không quá 280 từ, gồm 4 phần có tiêu đề đúng như sau:
 Nhận định:
+Vì sao dự đoán tháng sau ra con số đó:
 Rủi ro:
 Việc nên làm:
 Mỗi phần 2–3 gạch đầu dòng bắt đầu bằng "- ".`;

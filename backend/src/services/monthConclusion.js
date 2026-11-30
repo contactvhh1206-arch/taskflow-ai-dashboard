@@ -386,7 +386,7 @@ function buildMonthConclusion({ month, today, rows, sources = [], expenses = nul
         perDay: sum(periods.filter(p => p.days).map(p => p.revenue / p.days)),
         tickets: periods.every(p => p.hasTickets) ? sum(periods.map(p => p.tickets)) : null,
         byFacility: periods.sort((a, b) => b.revenue - a.revenue),
-        outlook: pick(cur.chain),
+        outlook: { ...pick(cur.chain), why: status === 'provisional' ? cur.why : null },
         vsLastYear: compareWith(byFacility, month, addMonths(month, -12), lastDay, flatBandPct),
         vsPrevious: compareWith(byFacility, month, previous, lastDay, flatBandPct),
         history: historyOf(byFacility, Object.keys(byFacility), month, lastDay),
@@ -399,7 +399,7 @@ function buildMonthConclusion({ month, today, rows, sources = [], expenses = nul
         kpi: kpiOf(kpi, byFacility, month, lastDay),
         expenses: expensesOf(expenses, month, previous),
         forecastReview: reviewForecast(openingForecast(known, snapshots, month, flatBandPct), cur.facilities),
-        next: { month: nxt.month, hasTet: nxt.hasTet, ...pick(nxt.chain) },
+        next: { month: nxt.month, hasTet: nxt.hasTet, ...pick(nxt.chain), why: nxt.why },
     };
     c.summary = writeSummary(c);
     c.checks = writeChecks(c);
