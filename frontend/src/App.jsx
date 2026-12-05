@@ -1338,7 +1338,7 @@ function MainDashboard() {
       <aside className={`w-64 bg-surface-container-low dark:bg-[#1e1e1e] border-r border-outline-variant dark:border-gray-800 flex flex-col transition-transform duration-300 fixed inset-y-0 left-0 z-40 md:relative transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0`}>
         <div className="p-5 pb-4 border-b border-outline-variant dark:border-gray-800 flex items-center gap-2.5 bg-surface-container-low dark:bg-[#1e1e1e]">
           <div className="w-10 h-10 flex-shrink-0 flex items-center justify-center">
-            <svg viewBox="0 0 100 100" className="w-full h-full text-primary dark:text-teal-300" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg viewBox="0 0 100 100" className="w-full h-full text-[#1A56DB] dark:text-[#3B82F6]" fill="none" xmlns="http://www.w3.org/2000/svg">
               <circle cx="50" cy="50" r="42" stroke="currentColor" strokeWidth="10"/>
               <circle cx="50" cy="50" r="28" stroke="currentColor" strokeWidth="3"/>
               <rect x="36" y="36" width="28" height="28" fill="currentColor"/>
@@ -1346,7 +1346,7 @@ function MainDashboard() {
             </svg>
           </div>
           <div className="min-w-0">
-            <h1 className="font-display font-black text-lg leading-tight tracking-tight text-primary dark:text-teal-300 truncate">Hub DUBAI AI</h1>
+            <h1 className="font-display font-black text-lg leading-tight tracking-tight text-[#1A56DB] dark:text-[#3B82F6] truncate">Hub DUBAI AI</h1>
             <p className="text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">Gắn kết cùng phát triển</p>
           </div>
         </div>
@@ -1436,7 +1436,7 @@ function MainDashboard() {
                                   setShowAITaskModal(true);
                                }
                             }} 
-                            className={`px-2 py-1.5 rounded-lg text-xs cursor-pointer truncate transition-colors flex items-center gap-2 ${activeAiSessionId === session.id ? 'bg-primary/10 text-primary dark:text-teal-300 font-medium' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+                            className={`px-2 py-1.5 rounded-lg text-xs cursor-pointer truncate transition-colors flex items-center gap-2 ${activeAiSessionId === session.id ? 'bg-primary/10 text-primary dark:text-blue-400 font-medium' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
                          >
                             <span className="material-symbols-outlined text-[14px]">chat_bubble_outline</span>
                             {session.title || 'Phiên AI mới'}
@@ -1449,7 +1449,7 @@ function MainDashboard() {
         </nav>
         <div className="p-4 border-t border-outline-variant dark:border-gray-800 space-y-2">
           <div className="px-3 py-2 flex items-center gap-3 bg-surface dark:bg-gray-800 rounded-lg border border-outline-variant dark:border-gray-700 shadow-sm mb-4">
-            <div className="w-8 h-8 rounded-full bg-primary/20 text-primary dark:text-teal-300 flex items-center justify-center font-bold text-xs">
+            <div className="w-8 h-8 rounded-full bg-primary/20 text-primary dark:text-blue-400 flex items-center justify-center font-bold text-xs">
               {user.name.charAt(0)}
             </div>
             <div className="flex-1 overflow-hidden">
@@ -1490,7 +1490,7 @@ function MainDashboard() {
               </div>
             ) : user.role === 'FACILITY_MANAGER' ? (
               <div className="flex items-center gap-2 min-w-0 text-sm">
-                <span className="material-symbols-outlined text-primary dark:text-teal-300 text-[20px]" aria-hidden="true">storefront</span>
+                <span className="material-symbols-outlined text-primary dark:text-blue-400 text-[20px]" aria-hidden="true">storefront</span>
                 <span className="font-semibold text-on-surface dark:text-white truncate">{facilityLabel}</span>
                 <span className="hidden sm:inline text-gray-500 dark:text-gray-400 whitespace-nowrap">· {(() => { const d = new Date(); if (d.getHours() < 6) d.setDate(d.getDate() - 1); return d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' }); })()}</span>
               </div>
@@ -2439,7 +2439,7 @@ function MainDashboard() {
         <aside className="w-80 bg-white dark:bg-[#1e1e1e] border-l border-outline-variant dark:border-gray-800 flex flex-col shadow-xl z-20 transition-colors">
           <div className="p-6 border-b border-outline-variant dark:border-gray-800 bg-gradient-to-r from-secondary/5 to-transparent">
             <div className="flex items-center justify-between mb-1">
-              <h3 className="font-display font-bold text-secondary dark:text-teal-300 flex items-center gap-2">
+              <h3 className="font-display font-bold text-secondary dark:text-purple-400 flex items-center gap-2">
                 <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
                 Cố vấn AI
               </h3>
@@ -2455,13 +2455,13 @@ function MainDashboard() {
             {AI_INSIGHTS.map(insight => (
               <div key={insight.id} className="p-4 rounded-xl border border-secondary/20 bg-secondary/5 dark:bg-secondary/10 hover:border-secondary/40 transition-colors group cursor-pointer">
                 <div className="flex items-start gap-3">
-                  <span className={`material-symbols-outlined mt-0.5 text-[20px] ${insight.type === 'warning' ? 'text-error' : 'text-secondary dark:text-teal-300'}`}>
+                  <span className={`material-symbols-outlined mt-0.5 text-[20px] ${insight.type === 'warning' ? 'text-error' : 'text-secondary dark:text-purple-400'}`}>
                     {insight.type === 'warning' ? 'warning' : 'insights'}
                   </span>
                   <div>
                     <h4 className="text-sm font-semibold text-on-surface dark:text-white mb-1">{insight.title}</h4>
                     <p className="text-xs text-on-surface-variant dark:text-gray-300 leading-relaxed mb-3">{insight.desc}</p>
-                    <button className="text-xs font-semibold text-secondary dark:text-teal-300 hover:underline flex items-center gap-1">
+                    <button className="text-xs font-semibold text-secondary dark:text-purple-400 hover:underline flex items-center gap-1">
                       {insight.type === 'warning' ? 'Gửi AI Ping' : 'Xem chi tiết'}
                       <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
                     </button>
@@ -2470,7 +2470,7 @@ function MainDashboard() {
               </div>
             ))}
             <div className="p-4 rounded-xl border border-dashed border-primary/30 bg-primary/5 dark:bg-primary/10 flex flex-col items-center text-center mt-6">
-              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary dark:text-teal-300 mb-2">
+              <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary dark:text-blue-400 mb-2">
                 <span className="material-symbols-outlined">document_scanner</span>
               </div>
               <h4 className="text-sm font-semibold dark:text-white">AI Tạo Việc Tự động</h4>
@@ -2557,7 +2557,7 @@ export default function AppContainer() {
 // Sub components
 function NavItem({ icon, label, active, onClick }) {
   return (
-    <button onClick={onClick} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${active ? 'bg-primary/10 dark:bg-primary/20 text-primary dark:text-teal-300 font-semibold' : 'text-on-surface-variant dark:text-gray-400 hover:bg-surface-variant dark:hover:bg-gray-800 hover:text-on-surface dark:hover:text-gray-200'}`}>
+    <button onClick={onClick} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${active ? 'bg-primary/10 dark:bg-primary/20 text-primary dark:text-blue-400 font-semibold' : 'text-on-surface-variant dark:text-gray-400 hover:bg-surface-variant dark:hover:bg-gray-800 hover:text-on-surface dark:hover:text-gray-200'}`}>
       <span className="material-symbols-outlined text-[20px]">{icon}</span>
       {label}
     </button>
@@ -2639,7 +2639,7 @@ function KanbanColumn({ title, status, tasks, setSelectedTask, onOpenCreateModal
         {columnTasks.length === 0 && !showQuickAdd && <div className="text-center p-4 border border-dashed border-gray-300 dark:border-gray-700 rounded-lg text-gray-400 text-xs">Trống</div>}
         
         {showQuickAdd && !readOnly && status === 'todo' && (
-          <div className="bg-white dark:bg-[#252525] p-3 rounded-lg shadow-sm border border-primary dark:border-teal-500">
+          <div className="bg-white dark:bg-[#252525] p-3 rounded-lg shadow-sm border border-primary dark:border-blue-500">
             <input ref={inputRef} type="text" value={quickTitle} onChange={e => setQuickTitle(e.target.value)} onKeyDown={handleKeyDown} onBlur={() => quickTitle.trim() ? handleQuickSubmit() : setShowQuickAdd(false)} placeholder="Nhập tiêu đề (Enter để lưu)..." className="w-full text-sm outline-none bg-transparent dark:text-white" />
           </div>
         )}
