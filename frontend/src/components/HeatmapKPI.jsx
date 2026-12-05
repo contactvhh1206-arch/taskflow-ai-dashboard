@@ -150,7 +150,7 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
              <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
                 <h3 className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2 shrink-0 text-base md:text-lg">
                   <span className="material-symbols-outlined text-teal-600">grid_on</span>
-                  Heatmap KPI (Tháng {formattedMonthStr})
+                  Đạt KPI từng ngày, tháng {formattedMonthStr}
                 </h3>
                 <div className="flex flex-wrap gap-3 text-xs font-medium">
                   <span className="flex items-center gap-1"><span className="w-3 h-3 bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-800 inline-block rounded"></span> Đạt KPI</span>
@@ -180,7 +180,7 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
                            <tr onClick={() => setExpandedWeeks(prev => ({...prev, [week.id]: !prev[week.id]}))} className="cursor-pointer bg-orange-500 hover:bg-orange-600 dark:bg-[#d95d1e] dark:hover:bg-[#c24f15] text-white transition-colors group select-none">
                               <td className="px-1 md:px-4 py-1.5 md:py-3 border border-orange-600 dark:border-orange-800 font-bold sticky left-0 z-10 bg-orange-500 group-hover:bg-orange-600 dark:bg-[#d95d1e] dark:group-hover:bg-[#c24f15] whitespace-nowrap text-left transition-colors text-[10px] md:text-sm">
                                  <div className="flex items-center justify-between">
-                                    <span>T{index + 1} ({String(week.start).padStart(2,'0')}-{String(week.end).padStart(2,'0')})</span>
+                                    <span>Tuần {index + 1} ({String(week.start).padStart(2,'0')}-{String(week.end).padStart(2,'0')})</span>
                                     <span className="material-symbols-outlined text-[14px] md:text-[18px]">{expandedWeeks[week.id] ? 'expand_less' : 'expand_more'}</span>
                                  </div>
                               </td>
@@ -221,14 +221,11 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
                                              {hasData && (
                                                 <div className="absolute bottom-full mb-2 bg-gray-900 text-white text-[11px] px-3 py-2 rounded opacity-0 group-hover:opacity-100 transition-opacity z-40 whitespace-nowrap pointer-events-none shadow-lg">
                                                    <strong>{fac.name} - Ngày {d}</strong><br/>
-                                                   Target KPI: {new Intl.NumberFormat('vi-VN').format(target)}<br/>
+                                                   Chỉ tiêu: {new Intl.NumberFormat('vi-VN').format(target)}<br/>
                                                    Thực tế: {new Intl.NumberFormat('vi-VN').format(rev)}<br/>
                                                    <span className={isMet ? 'text-green-400' : 'text-red-400'}>
                                                      {isMet ? '✅ Vượt chỉ tiêu' : `🔴 Chưa đạt (${new Intl.NumberFormat('vi-VN').format(rev)} < ${new Intl.NumberFormat('vi-VN').format(target)})`}
                                                    </span>
-                                                   <div className="text-[9px] text-gray-500 mt-1 pt-1 border-t border-gray-700">
-                                                      DB: {Object.keys(savedKpis).length} keys. {Object.values(savedKpis).find(k => (k?.name||'').replace(/\s+/g, '').toLowerCase() === (fac.name||'').replace(/\s+/g, '').toLowerCase()) ? 'Matched' : 'NoMatch'}
-                                                   </div>
                                                 </div>
                                              )}
                                           </div>

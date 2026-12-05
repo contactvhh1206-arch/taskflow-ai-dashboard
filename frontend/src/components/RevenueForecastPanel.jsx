@@ -2,6 +2,7 @@ import React from 'react';
 import ForecastWhy from './ForecastWhy.jsx';
 import { pauseLabel } from '../utils/facilityPauses.js';
 import { fetchRevenueForecast, saveForecastSettings } from '../services/dataService.js';
+import { money, moneyRange } from '../utils/money.js';
 
 // Dự đoán doanh thu: mọi số do backend tính (backend/src/services/revenueForecast.js), màn hình chỉ hiển thị.
 const SETTINGS_ROLES = ['FINANCE_DEPT', 'SUPER_ADMIN'];
@@ -114,8 +115,8 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="rounded-lg bg-gray-50 dark:bg-[#252525] p-4">
           <p className="text-xs font-bold text-gray-500 dark:text-gray-400">Toàn chuỗi dự đoán {monthLabel(m.month)}</p>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1 tabular-nums">{fmt(c.forecast)}</p>
-          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 tabular-nums">Khoảng {fmt(c.low)} – {fmt(c.high)} (±{c.bandPct}%)</p>
+          <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1 tabular-nums">≈ {money(c.forecast)}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 tabular-nums">Khoảng {moneyRange(c.low, c.high)} (±{c.bandPct}%)</p>
         </div>
         <div className="rounded-lg bg-gray-50 dark:bg-[#252525] p-4">
           <p className="text-xs font-bold text-gray-500 dark:text-gray-400">So với cùng tháng năm trước</p>
@@ -123,7 +124,7 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
             <TrendBadge trend={c.trend} />
             <span className="text-xl font-bold text-gray-900 dark:text-white tabular-nums">{fmtPct(c.yoyPct)}</span>
           </div>
-          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 tabular-nums">Năm trước: {fmt(c.lastYear)}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 tabular-nums">Năm trước: {fmt(c.lastYear)} (≈ {money(c.lastYear)})</p>
           {c.excludedFromComparison.length > 0 && (
             <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">Không so sánh: {c.excludedFromComparison.join(', ')} (chưa đủ 1 năm)</p>
           )}
@@ -145,7 +146,7 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
         <details key={m.month} className="group rounded-lg border border-gray-200 dark:border-gray-700 p-3">
           <summary className="cursor-pointer list-none flex items-center gap-1 text-sm font-bold text-teal-700 dark:text-teal-400 min-h-[28px]">
             <span className="material-symbols-outlined text-[20px] group-open:rotate-180" aria-hidden="true">expand_more</span>
-            Vì sao {monthLabel(m.month)} ra {fmt(c.forecast)}
+            Vì sao {monthLabel(m.month)} ra khoảng {money(c.forecast)}
           </summary>
           <div className="mt-3"><ForecastWhy why={m.why} /></div>
         </details>
@@ -232,7 +233,7 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
 
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-t border-gray-200 dark:border-gray-700 pt-3">
         <div className="text-sm text-gray-700 dark:text-gray-300">
-          <p className="font-bold">Chấm điểm dự đoán tháng sau</p>
+          <p className="font-bold">Các tháng trước dự đoán đúng tới đâu</p>
           {!data.snapshotsReady && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Chưa lưu được dự đoán, cần chạy migration 011.</p>}
           {data.snapshotsReady && chainScores.length === 0 && (
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Chưa có tháng nào để chấm. Dự đoán đang được lưu từ {dayLabel(data.asOf)}, có kết quả sau khi tháng được dự đoán kết thúc.</p>
