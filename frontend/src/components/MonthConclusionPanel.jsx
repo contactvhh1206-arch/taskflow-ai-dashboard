@@ -1,5 +1,6 @@
 import React from 'react';
 import ForecastWhy from './ForecastWhy.jsx';
+import { pauseLabel } from '../utils/facilityPauses.js';
 import { createNarrative, fetchMonthConclusion, fetchNarrative } from '../services/dataService.js';
 
 // Kết luận và phân tích tháng đang tra cứu; mọi số và câu chữ do backend tính (backend/src/services/monthConclusion.js).
@@ -270,7 +271,8 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
       {c?.status === 'no_data' && <p className="text-sm text-gray-500 dark:text-gray-400">Tháng này chưa có số.</p>}
       {c?.status === 'too_early' && (
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Cần ít nhất 5 ngày có số ở mọi cơ sở, hiện mới đủ tới ngày {c.lastDay}{c.lagging.length > 0 ? ` (còn thiếu ${c.lagging.join(', ')})` : ''}.
+          Cần ít nhất 5 ngày có số ở mọi cơ sở, hiện mới đủ tới ngày {c.lastDay}{c.lagging.length > 0 ? ` (kế toán chưa nhập số của ${c.lagging.join(', ')})` : ''}.
+          {c.paused?.length > 0 && <span className="block mt-1">{c.paused.map(pauseLabel).join('; ')}; ngày nghỉ không tính là thiếu số.</span>}
         </p>
       )}
 

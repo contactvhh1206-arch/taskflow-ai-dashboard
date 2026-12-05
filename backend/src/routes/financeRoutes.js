@@ -379,6 +379,94 @@ router.put('/forecast/settings', authGuard, requireRoles(...WRITE_ROLES), async 
     }
 });
 
+// --- Cơ sở tạm dừng (migration 013_facility_pauses.sql) ---
+// Ngày trong khoảng nghỉ không phải thiếu số: kết luận không chờ, dự đoán tính 0, heatmap ghi "Tạm dừng".
+const PAUSE_FACILITIES = ['41', 'ACE', 'PQ', 'PA', 'PAV', 'PAK'];
+const PAUSE_NOT_READY = 'Chưa chạy migration 013_facility_pauses.sql trên Supabase';
+
+const readPauseBody = (body) => {
+    const facility = String(body?.facility_code || '').trim().toUpperCase();
+    const start = String(body?.start_date || '').trim();
+    const end = body?.end_date ? String(body.end_date).trim() : null;
+    const note = body?.note ? String(body.note).trim().slice(0, 300) : null;
+    if (!PAUSE_FACILITIES.includes(facility)) return { error: 'Cơ sở không hợp lệ' };
+    if (!DATE_RE.test(start)) return { error: 'Ngày bắt đầu phải có dạng YYYY-MM-DD' };
+    if (end !== null && !DATE_RE.test(end)) return { error: 'Ngày mở lại phải có dạng YYYY-MM-DD' };
+    if (end !== null && end < start) return { error: 'Ngày nghỉ cuối không được trước ngày bắt đầu' };
+    return { value: { facility, start, end, note } };
+};
+
+// Hai khoảng nghỉ của cùng một cơ sở không được chồng nhau
+const findOverlap = (db, { facility, start, end }, exceptId = null) => db.query(
+    `SELECT id FROM facility_pauses
+     WHERE facility_code = $1 AND ($4::int IS NULL OR id <> $4)
+       AND start_date <= COALESCE($3::date, 'infinity'::date) AND COALESCE(end_date, 'infinity'::date) >= $2::date
+     LIMIT 1`, [facility, start, end, exceptId]);
+
+router.get('/pauses', authGuard, requireRoles(...READ_ROLES), async (req, res) => {
+    try {
+        const { rows } = await pool.query(
+            `SELECT id, facility_code, to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(end_date, 'YYYY-MM-DD') AS end_date,
+                    note, created_by, to_char(updated_at, 'YYYY-MM-DD') AS updated_at
+             FROM facility_pauses ORDER BY start_date DESC, facility_code`);
+        res.json({ success: true, data: rows, ready: true });
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return res.json({ success: true, data: [], ready: false });
+        console.error('Lỗi GET /api/finance/pauses:', e);
+        res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+router.post('/pauses', authGuard, requireRoles(...WRITE_ROLES), async (req, res) => {
+    const { value, error } = readPauseBody(req.body);
+    if (error) return badRequest(res, error);
+    try {
+        if ((await findOverlap(pool, value)).rows.length) return badRequest(res, `${value.facility} đã có khoảng tạm dừng trùng các ngày này`);
+        const { rows } = await pool.query(
+            `INSERT INTO facility_pauses (facility_code, start_date, end_date, note, created_by)
+             VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+            [value.facility, value.start, value.end, value.note, req.user?.username || null]);
+        res.json({ success: true, data: { id: rows[0].id } });
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return res.status(503).json({ success: false, error: PAUSE_NOT_READY });
+        console.error('Lỗi POST /api/finance/pauses:', e);
+        res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+router.put('/pauses/:id', authGuard, requireRoles(...WRITE_ROLES), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return badRequest(res, 'Mã khoảng nghỉ không hợp lệ');
+    const { value, error } = readPauseBody(req.body);
+    if (error) return badRequest(res, error);
+    try {
+        if ((await findOverlap(pool, value, id)).rows.length) return badRequest(res, `${value.facility} đã có khoảng tạm dừng trùng các ngày này`);
+        const { rowCount } = await pool.query(
+            `UPDATE facility_pauses SET facility_code = $2, start_date = $3, end_date = $4, note = $5, updated_at = NOW()
+             WHERE id = $1`, [id, value.facility, value.start, value.end, value.note]);
+        if (!rowCount) return res.status(404).json({ success: false, error: 'Không tìm thấy khoảng nghỉ này' });
+        res.json({ success: true });
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return res.status(503).json({ success: false, error: PAUSE_NOT_READY });
+        console.error('Lỗi PUT /api/finance/pauses:', e);
+        res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+router.delete('/pauses/:id', authGuard, requireRoles(...WRITE_ROLES), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return badRequest(res, 'Mã khoảng nghỉ không hợp lệ');
+    try {
+        const { rowCount } = await pool.query('DELETE FROM facility_pauses WHERE id = $1', [id]);
+        if (!rowCount) return res.status(404).json({ success: false, error: 'Không tìm thấy khoảng nghỉ này' });
+        res.json({ success: true });
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return res.status(503).json({ success: false, error: PAUSE_NOT_READY });
+        console.error('Lỗi DELETE /api/finance/pauses:', e);
+        res.status(500).json({ success: false, error: e.message });
+    }
+});
+
 router.post('/import', authGuard, requireRoles(...WRITE_ROLES), async (req, res) => {
     const { month, fileName, importedBy, summary, warnings, facilities, daily, tickets, expenses, reports } = req.body || {};
     if (!MONTH_RE.test(month || '')) return badRequest(res, 'Tháng phải có dạng YYYY-MM');

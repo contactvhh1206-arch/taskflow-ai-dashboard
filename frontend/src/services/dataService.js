@@ -238,3 +238,9 @@ export const fetchForecastWarnings = async () => {
 export const importFinanceWorkbook = async (payload) => {
   return axiosClient.post('/api/finance/import', payload);
 };
+
+// Cơ sở tạm dừng (migration 013). Trả { data: [...], ready } — ready = false khi chưa chạy migration
+export const fetchFacilityPauses = async () => axiosClient.get('/api/finance/pauses');
+export const createFacilityPause = async (pause) => axiosClient.post('/api/finance/pauses', pause);
+export const updateFacilityPause = async (id, pause) => axiosClient.put(`/api/finance/pauses/${id}`, pause);
+export const deleteFacilityPause = async (id) => axiosClient.delete(`/api/finance/pauses/${id}`);

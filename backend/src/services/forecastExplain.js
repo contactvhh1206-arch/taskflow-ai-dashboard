@@ -10,6 +10,8 @@ const monthLabel = (m) => `T${m.slice(5, 7)}/${m.slice(0, 4)}`;
 const pct = (value, base) => (base ? Math.round((value / base - 1) * 1000) / 10 : null);
 const total = (list, f) => list.reduce((a, x) => a + f(x), 0);
 const names = (list) => list.map(r => r.facility).join(', ');
+const dayLabel = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
+const pauseLabel = (p) => `${p.facility} ${p.days} ngày (từ ${dayLabel(p.from)}${p.to ? ` tới ${dayLabel(p.to)}` : ', chưa có ngày mở lại'})`;
 const calendarDays = (m) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
 
 const seasonalSteps = (rows, m) => {
@@ -17,6 +19,7 @@ const seasonalSteps = (rows, m) => {
     const raw = base * m.daysInMonth;
     const afterTet = base * m.weight;
     const forecast = total(rows, r => r.forecast);
+    const pausedLoss = total(rows, r => r.pausedLoss || 0);
     // Chỉ liệt kê từng tháng khi mọi cơ sở đều có tháng đó, nếu không các tháng không so được với nhau
     const monthOf = (r, month) => r.basis.months.find(x => x.month === month);
     const complete = rows.every(r => m.baseMonths.every(b => monthOf(r, b)));
@@ -33,9 +36,13 @@ const seasonalSteps = (rows, m) => {
     if (Math.round(afterTet - raw) !== 0) steps.push(`Trừ đợt Tết (mỗi ngày Tết tính bằng 77% ngày thường): ${signed(afterTet - raw)}.`);
     const s = m.seasonalDetail;
     if (s) {
-        steps.push(`Chỉnh theo mùa: năm trước ở ${s.facilities.join(', ')}, ${monthLabel(s.month)} đạt ${fmt(s.target)}/ngày, trung bình ${s.baseMonths.map(monthLabel).join(', ')} là ${fmt(s.base)}/ngày (${pctText(pct(s.target, s.base))}). Áp mức này: ${signed(forecast - afterTet)}.`);
+        steps.push(`Chỉnh theo mùa: năm trước ở ${s.facilities.join(', ')}, ${monthLabel(s.month)} đạt ${fmt(s.target)}/ngày, trung bình ${s.baseMonths.map(monthLabel).join(', ')} là ${fmt(s.base)}/ngày (${pctText(pct(s.target, s.base))}). Áp mức này: ${signed(forecast + pausedLoss - afterTet)}.`);
     } else {
         steps.push('Không chỉnh theo mùa vì thiếu số năm trước.');
+    }
+    if (Math.round(pausedLoss) !== 0) {
+        const paused = (m.paused || []).filter(p => rows.some(r => r.facility === p.facility));
+        steps.push(`Trừ ngày tạm dừng${paused.length ? ` (${paused.map(pauseLabel).join('; ')})` : ''}, mỗi ngày nghỉ tính 0 đồng: ${signed(-pausedLoss)}.`);
     }
     return { steps, months, base, forecast };
 };
@@ -51,15 +58,16 @@ const actualSteps = (rows) => {
         steps.push('Các cơ sở đã đủ số mọi ngày, không còn phần ước tính.');
         return steps;
     }
-    let line = `Ước tính ${rangeText(rows.map(r => r.basis.restDays))} ngày chưa có số: ${fmt(total(rows, r => r.basis.rest))}.`;
-    if (rows.every(r => r.basis.priorRest !== null)) {
-        const share = rangeText(rows.map(r => Math.round(r.basis.ownShare * 100)), '%');
-        line += ` Chỉ theo đà tháng này thì ra ${fmt(total(rows, r => r.basis.ownRest))}, chỉ theo các tháng trước và mùa thì ra ${fmt(total(rows, r => r.basis.priorRest))}; công thức ghép hai mức, đà tháng này chiếm ${share}.`;
+    const pending = rows.filter(r => r.basis.restDays > 0);
+    let line = `Ước tính ${rangeText(pending.map(r => r.basis.restDays))} ngày chưa có số: ${fmt(total(rows, r => r.basis.rest))}.`;
+    if (pending.every(r => r.basis.priorRest !== null)) {
+        const share = rangeText(pending.map(r => Math.round(r.basis.ownShare * 100)), '%');
+        line += ` Chỉ theo đà tháng này thì ra ${fmt(total(pending, r => r.basis.ownRest))}, chỉ theo các tháng trước và mùa thì ra ${fmt(total(pending, r => r.basis.priorRest))}; công thức ghép hai mức, đà tháng này chiếm ${share}.`;
     } else {
         line += ' Chủ yếu theo đà tháng này vì chưa đủ số các tháng trước hoặc năm trước.';
     }
     steps.push(line);
-    steps.push(rows.every(r => r.basis.weekdayAdjusted)
+    steps.push(pending.every(r => r.basis.weekdayAdjusted)
         ? 'Các ngày chưa có số đã chỉnh theo thứ trong tuần, học từ 6 tháng trước.'
         : 'Các ngày chưa có số chưa chỉnh đủ theo thứ trong tuần vì thiếu lịch sử.');
     return steps;
@@ -125,6 +133,8 @@ function explainForecast(m) {
     const mixed = seasonalRows.length > 0 && actualRows.length > 0;
     const steps = [];
     let seasonal = null;
+    const paused = m.paused || [];
+    if (paused.length) steps.push(`Tạm dừng: ${paused.map(pauseLabel).join('; ')}. Ngày nghỉ tính 0 đồng, không phải thiếu số.`);
     if (actualRows.length) {
         if (mixed) steps.push(`${names(actualRows)} đã có từ 5 ngày số, dựa vào số thật:`);
         steps.push(...actualSteps(actualRows));

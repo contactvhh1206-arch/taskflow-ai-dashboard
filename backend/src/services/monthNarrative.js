@@ -1,6 +1,7 @@
 // Nhận định bằng chữ cho kết luận tháng. AI chỉ được dùng số code đã tính; số lạ thì bỏ bài viết.
 const crypto = require('crypto');
 const { formatExplain } = require('./forecastExplain');
+const { pauseText } = require('./facilityPauses');
 
 const MAX_ATTEMPTS = 2;
 const TIMEOUT_MS = 60000;
@@ -22,7 +23,11 @@ const compareLines = (title, v) => [
 // Khối dữ liệu dùng chung cho nút AI nhận định và Cố vấn AI
 const formatConclusionBlock = (c) => {
     if (c.status === 'no_data') return `Tháng ${monthLabel(c.month)} chưa có số.`;
-    if (c.status === 'too_early') return `Tháng ${monthLabel(c.month)} mới đủ số tới ngày ${c.lastDay}, chưa đủ để kết luận.`;
+    if (c.status === 'too_early') {
+        const lag = (c.lagging || []).length ? ` Kế toán chưa nhập số của ${c.lagging.join(', ')} tới ngày mới nhất.` : '';
+        const paused = (c.paused || []).length ? ` ${c.paused.map(pauseText).join('; ')}; ngày nghỉ không phải thiếu số.` : '';
+        return `Tháng ${monthLabel(c.month)} mới đủ số tới ngày ${c.lastDay}, chưa đủ để kết luận.${lag}${paused}`;
+    }
     const lines = [
         `Tháng ${monthLabel(c.month)}, ${c.status === 'final' ? 'ĐÃ CHỐT' : `TẠM TÍNH tới ngày ${c.lastDay}, CHƯA CHỐT`}.`,
         'Kết luận hệ thống:', ...c.summary.map(x => `- ${x}`),

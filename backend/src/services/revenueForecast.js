@@ -3,8 +3,10 @@
 // Tháng đang chạy = số đã có + các ngày còn lại. Mức của ngày còn lại trộn giữa số tháng này và mức 3 tháng trước × mùa,
 // rồi nhân theo thứ trong tuần (học từ 6 tháng trước). Càng nhiều ngày có số thì càng dựa vào tháng này.
 // Ngày chưa có số không tính là 0 đồng. Ngày Tết được quy về ngày thường trước khi lấy trung bình.
+// Ngày cơ sở tạm dừng (facility_pauses) thì tính 0 đồng và không bị coi là thiếu số.
 
 const { explainForecast } = require('./forecastExplain');
+const { makePauseChecker, noPause, pausesWithin } = require('./facilityPauses');
 
 const CORE_FACILITIES = ['41', 'ACE', 'PA']; // Đủ dữ liệu từ 01/2025; PQ, PAK, PAV mở trong năm 2025
 const TET_DATES = ['2025-01-29', '2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03'];
@@ -59,6 +61,7 @@ const isTetDay = (date) => {
 const dayWeight = (date) => (isTetDay(date) ? TET_WEIGHT : 1);
 const monthHasTet = (month) => datesOfMonth(month).some(isTetDay);
 const monthWeight = (month) => datesOfMonth(month).reduce((a, d) => a + dayWeight(d), 0);
+const datesWeight = (dates) => dates.reduce((a, d) => a + dayWeight(d), 0);
 
 const roundPct = (x) => Math.round(x * 10) / 10;
 const pct = (value, base) => (base ? roundPct((value / base - 1) * 100) : null);
@@ -143,9 +146,10 @@ const baseLevel = (series, window) => {
     return { months, perDay: months.reduce((a, x) => a + x.perDay, 0) / months.length };
 };
 
-const projectMonth = (series, month, window, factor) => {
+// dates: các ngày cơ sở mở cửa trong tháng (mặc định cả tháng)
+const projectMonth = (series, month, window, factor, dates = datesOfMonth(month)) => {
     const level = baseLevel(series, window);
-    return level && level.perDay * monthWeight(month) * (factor === null ? 1 : factor);
+    return level && level.perDay * datesWeight(dates) * (factor === null ? 1 : factor);
 };
 
 // Số gốc để giải thích; năm trước chỉ lấy khi đủ mọi tháng gốc
@@ -175,21 +179,22 @@ const weekdayFactors = (series, month) => {
     return factors;
 };
 
-const projectCurrentMonth = (series, month, days, window, factor) => {
+// openDates: các ngày cơ sở mở cửa (gồm mọi ngày đã có số)
+const projectCurrentMonth = (series, month, days, window, factor, openDates) => {
     const factors = weekdayFactors(series, month);
     const weight = (d) => dayWeight(d) * (factors ? factors[weekdayOf(d)] : 1);
     const sumWeight = (list) => list.reduce((a, d) => a + weight(d), 0);
-    const all = datesOfMonth(month);
+    const all = openDates;
     const known = new Set(days);
     const done = monthRevenue(series, month);
     const own = done / sumWeight(days);
     let level = own;
     let ownShare = 1;
     let priorLevel = null;
-    const prior = factor === null ? null : projectMonth(series, month, window, factor);
+    const prior = factor === null ? null : projectMonth(series, month, window, factor, all);
     if (prior !== null) {
         ownShare = days.length / (days.length + PRIOR_WEIGHT_DAYS);
-        priorLevel = prior / sumWeight(all);
+        priorLevel = sumWeight(all) ? prior / sumWeight(all) : 0;
         level = ownShare * own + (1 - ownShare) * priorLevel;
     }
     const restDates = all.filter(d => !known.has(d));
@@ -204,15 +209,25 @@ const projectCurrentMonth = (series, month, days, window, factor) => {
 };
 
 const forecastFacility = (code, series, month, ctx) => {
-    const { window, factor, flatBandPct } = ctx;
+    const { window, factor, flatBandPct, isPaused, today } = ctx;
     const days = monthDays(series, month);
+    const known = new Set(days);
     const done = monthRevenue(series, month);
-    const useActual = days.length >= NOWCAST_MIN_DAYS;
+    const all = datesOfMonth(month);
+    // Ngày đã có số luôn tính là mở cửa, kể cả khi nằm trong khoảng tạm dừng
+    const paused = (d) => !known.has(d) && isPaused(code, d);
+    const openDates = all.filter(d => !paused(d));
+    const restOpen = openDates.filter(d => !known.has(d));
+    // Đủ 5 ngày số, hoặc các ngày còn lại đều tạm dừng (tháng đã khép lại với số thật)
+    const useActual = days.length >= NOWCAST_MIN_DAYS || (days.length > 0 && restOpen.length === 0);
     const { forecast, basis } = useActual
-        ? projectCurrentMonth(series, month, days, window, factor)
-        : { forecast: projectMonth(series, month, window, factor), basis: seasonalBasis(series, window) };
-    const total = daysInMonth(month);
-    const remaining = total - days.length;
+        ? projectCurrentMonth(series, month, days, window, factor, openDates)
+        : { forecast: projectMonth(series, month, window, factor, openDates), basis: seasonalBasis(series, window) };
+    // Phần mất đi vì tạm dừng, để phần giải thích tách khỏi mức mùa
+    const pausedLoss = !useActual && forecast !== null && openDates.length < all.length
+        ? projectMonth(series, month, window, factor) - forecast
+        : 0;
+    const remaining = restOpen.length;
     const lyMonth = lastYear(month);
     const ly = isFullMonth(series, lyMonth) ? monthRevenue(series, lyMonth) : null;
     const yoyPct = forecast !== null && ly !== null ? pct(forecast, ly) : null;
@@ -227,12 +242,12 @@ const forecastFacility = (code, series, month, ctx) => {
         }
     }
 
-    // Đếm từ đầu tháng tới ngày có số cuối cùng của cơ sở
+    // Đếm từ đầu tháng tới ngày có số cuối cùng của cơ sở; ngày tạm dừng không phải thiếu số
     let missingDates = [];
     if (days.length) {
-        const known = new Set(days);
-        missingDates = datesOfMonth(month).filter(d => d < days[days.length - 1] && !known.has(d));
+        missingDates = all.filter(d => d < days[days.length - 1] && !known.has(d) && !paused(d));
     }
+    const pausedDates = all.filter(paused);
 
     return {
         facility: code,
@@ -240,6 +255,11 @@ const forecastFacility = (code, series, month, ctx) => {
         forecast,
         done,
         daysWithData: days.length,
+        // Số ngày tới hôm nay đã "xong": có số hoặc tạm dừng. Dùng cho toàn chuỗi để cơ sở nghỉ không kéo tụt
+        coveredDays: days.length + pausedDates.filter(d => d <= today).length,
+        remainingDays: remaining,
+        pausedDays: pausedDates.length,
+        pausedLoss,
         lastDataDate: days[days.length - 1] || null,
         missingDates,
         lastYear: ly,
@@ -253,8 +273,10 @@ const forecastFacility = (code, series, month, ctx) => {
 };
 
 const bandFor = (row, month, scope) => {
+    if (row.remainingDays === 0) return 0; // Không còn ngày nào phải ước tính
     if (row.method === 'actual_run_rate') {
-        return NOWCAST_BANDS.find(b => row.daysWithData >= b.fromDay)[scope];
+        const days = row.coveredDays === undefined ? row.daysWithData : row.coveredDays;
+        return (NOWCAST_BANDS.find(b => days >= b.fromDay) || NOWCAST_BANDS[NOWCAST_BANDS.length - 1])[scope];
     }
     return (monthHasTet(month) ? NEXT_BAND_TET : NEXT_BAND)[scope];
 };
@@ -273,7 +295,7 @@ const chainRow = (rows, month, flatBandPct) => {
     const forecastComparable = sum(comparable, 'forecast');
     const ly = comparable.length ? sum(comparable, 'lastYear') : null;
     const yoyPct = ly !== null ? pct(forecastComparable, ly) : null;
-    const minDays = valid.length ? Math.min(...valid.map(r => r.daysWithData)) : 0;
+    const minDays = valid.length ? Math.min(...valid.map(r => r.coveredDays)) : 0;
     const remaining = daysInMonth(month) - minDays;
     const method = valid.length && valid.every(r => r.method === 'actual_run_rate') ? 'actual_run_rate' : 'seasonal';
     // Tính trên tổng chuỗi, không cộng từng cơ sở: cơ sở vượt bù được cho cơ sở thiếu
@@ -289,6 +311,9 @@ const chainRow = (rows, month, flatBandPct) => {
         forecast: valid.length ? sum(valid, 'forecast') : null,
         done: sum(rows, 'done'),
         daysWithData: minDays,
+        coveredDays: minDays,
+        remainingDays: valid.some(r => r.remainingDays > 0) ? remaining : 0,
+        pausedDays: 0,
         lastDataDate: rows.map(r => r.lastDataDate).filter(Boolean).sort().pop() || null,
         missingDates: [],
         lastYear: ly,
@@ -301,11 +326,11 @@ const chainRow = (rows, month, flatBandPct) => {
     };
 };
 
-const forecastMonth = (byFacility, month, flatBandPct) => {
+const forecastMonth = (byFacility, month, flatBandPct, { isPaused = noPause, today = '0000-00-00', pauses = [] } = {}) => {
     const window = baseMonths(byFacility, month);
     const detail = seasonalDetail(byFacility, month, window);
     const factor = detail && detail.factor;
-    const ctx = { window, factor, flatBandPct };
+    const ctx = { window, factor, flatBandPct, isPaused, today };
     const raw = Object.keys(byFacility).sort().map(code => forecastFacility(code, byFacility[code], month, ctx));
     const result = {
         month,
@@ -315,6 +340,7 @@ const forecastMonth = (byFacility, month, flatBandPct) => {
         baseMonths: window,
         seasonalFactor: factor,
         seasonalDetail: detail,
+        paused: pausesWithin(pauses, datesOfMonth(month)),
         chain: withBand(chainRow(raw, month, flatBandPct), month, 'chain'),
         facilities: raw.map(r => withBand(r, month, 'facility')),
     };
@@ -343,17 +369,19 @@ const earlyWarnings = (byFacility, dropPct) => {
 };
 
 // rows: [{ date: 'YYYY-MM-DD', facility_code, revenue, tickets? }]; today: 'YYYY-MM-DD' giờ Việt Nam
-function buildRevenueForecast(rows, { today, flatBandPct = DEFAULT_FLAT_BAND_PCT, warningDropPct = WARNING_DROP_PCT } = {}) {
+// pauses: [{ facility_code, start_date, end_date|null }] khoảng cơ sở tạm dừng
+function buildRevenueForecast(rows, { today, flatBandPct = DEFAULT_FLAT_BAND_PCT, warningDropPct = WARNING_DROP_PCT, pauses = [] } = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(today || '')) throw new Error('today phải có dạng YYYY-MM-DD');
     const known = indexRows((rows || []).filter(r => r.date <= today));
     const current = monthOf(today);
     const allDates = Object.values(known).flatMap(s => Object.keys(s)).sort();
+    const opts = { isPaused: makePauseChecker(pauses), today, pauses };
     return {
         asOf: today,
         lastDataDate: allDates[allDates.length - 1] || null,
         flatBandPct,
-        current: forecastMonth(known, current, flatBandPct),
-        next: forecastMonth(known, addMonths(current, 1), flatBandPct),
+        current: forecastMonth(known, current, flatBandPct, opts),
+        next: forecastMonth(known, addMonths(current, 1), flatBandPct, opts),
         warnings: earlyWarnings(known, warningDropPct),
     };
 }
