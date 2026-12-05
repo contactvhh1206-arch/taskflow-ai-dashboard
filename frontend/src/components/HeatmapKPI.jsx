@@ -15,6 +15,8 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
        const [kpiTrigger, setKpiTrigger] = React.useState(0);
        const [pauses, setPauses] = React.useState([]);
        const [kpiInfo, setKpiInfo] = React.useState(null);
+       const [loadError, setLoadError] = React.useState(false);
+       const [reloadKey, setReloadKey] = React.useState(0);
 
        // Vai trò không xem được tài chính sẽ bị chặn: khi đó coi như không có cơ sở nào nghỉ
        React.useEffect(() => {
@@ -40,6 +42,7 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
 
        React.useEffect(() => {
           setLoading(true);
+          setLoadError(false);
           const loadData = async () => {
              try {
                 const token = localStorage.getItem('taskflow_token');
@@ -106,11 +109,12 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
                 setLoading(false);
              } catch (e) {
                 console.error(e);
+                setLoadError(true);
                 setLoading(false);
              }
           };
           loadData();
-       }, [facilityList, selectedMonth, refreshToggle, user, yearStr, monthStr]);
+       }, [facilityList, selectedMonth, refreshToggle, user, yearStr, monthStr, reloadKey]);
 
        // 0 = cơ sở chưa đặt KPI tháng này: không tô xanh/đỏ
        const getTarget = (facName, isWeekend) => kpiFor(kpiInfo?.byCode, facilityCode(facName), isWeekend);
@@ -128,6 +132,16 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
          return (
            <div className="bg-white dark:bg-[#1e1e1e] p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm shrink-0 mt-2 h-64 flex items-center justify-center">
               <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
+           </div>
+         );
+       }
+
+       // Lỗi tải: báo rõ, không hiện bảng toàn "-" (trông như kế toán chưa nhập số)
+       if (loadError) {
+         return (
+           <div className="bg-white dark:bg-[#1e1e1e] p-4 md:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm shrink-0 mt-2">
+             <p className="text-sm text-red-600 dark:text-red-400" role="alert">Không tải được số để vẽ bảng KPI từng ngày.</p>
+             <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 min-h-[36px] text-sm font-bold text-teal-700 dark:text-teal-400 hover:underline">Thử lại</button>
            </div>
          );
        }

@@ -76,31 +76,46 @@ export function buildRevenueSummary({ month, reports, finance, prevFinance, conf
   }
   const firstGap = compareDay < lastDay ? days[compareDay] : null;
 
-  const sumMonth = (byDay, untilDay) => {
+  // weight(code): hệ số nhân cho từng cơ sở (mặc định 1)
+  const one = () => 1;
+  const sumMonth = (byDay, untilDay, weight = one) => {
     let total = 0;
     for (const [d, v] of Object.entries(byDay)) {
-      if (Number(d) <= untilDay) total += sumValues(v, inScope);
+      if (Number(d) > untilDay) continue;
+      for (const [code, amount] of Object.entries(v || {})) if (inScope(code)) total += amount * weight(code);
     }
     return total;
   };
 
-  const financeTotals = (fin, cfg, untilDay) => {
+  // So cùng kỳ giống backend (monthConclusion.compareWith): mỗi cơ sở quy kỳ gốc về đúng số ngày
+  // có số của tháng này. Cơ sở nghỉ vài ngày thì so trung bình ngày mở cửa, không tính ngày nghỉ là giảm.
+  const daysWithData = (byDay, untilDay, code) => Object.entries(byDay)
+    .filter(([d, v]) => Number(d) <= untilDay && (v[code] || 0) > 0).length;
+  const baseScale = {};
+  for (const code of codes) {
+    const now = daysWithData(curByDay, compareDay, code);
+    const base = daysWithData(prevByDay, compareDay, code);
+    baseScale[code] = base > 0 ? now / base : 0;
+  }
+  const scaled = (code) => baseScale[code] ?? 0;
+
+  const financeTotals = (fin, cfg, untilDay, weight = one) => {
     if (!fin || !fin.daily?.length) return null;
     const services = serviceSet(cfg);
     const within = (r) => inScope(r.facility_code) && Number(r.date.slice(8, 10)) <= untilDay;
     return {
-      expense: fin.daily.filter(within).reduce((a, r) => a + r.expense, 0),
-      tickets: fin.tickets.filter(t => within(t) && isTicket(t, services)).reduce((a, t) => a + t.ticket_count, 0),
+      expense: fin.daily.filter(within).reduce((a, r) => a + r.expense * weight(r.facility_code), 0),
+      tickets: fin.tickets.filter(t => within(t) && isTicket(t, services)).reduce((a, t) => a + t.ticket_count * weight(t.facility_code), 0),
     };
   };
 
   const hasFinance = Boolean(finance?.daily?.length);
   const revenue = sumMonth(curByDay, daysInMonth);
   const cmpRevenue = sumMonth(curByDay, compareDay);
-  const prevRevenue = compareDay > 0 ? sumMonth(prevByDay, compareDay) : 0;
+  const prevRevenue = compareDay > 0 ? sumMonth(prevByDay, compareDay, scaled) : 0;
   const cur = financeTotals(finance, config, daysInMonth);
   const cmp = financeTotals(finance, config, compareDay);
-  const prev = compareDay > 0 ? financeTotals(prevFinance, prevConfig, compareDay) : null;
+  const prev = compareDay > 0 ? financeTotals(prevFinance, prevConfig, compareDay, scaled) : null;
 
   // cmp*: số tháng này tới compareDay, dùng để tính % so với cùng kỳ (prev*)
   const totals = {
