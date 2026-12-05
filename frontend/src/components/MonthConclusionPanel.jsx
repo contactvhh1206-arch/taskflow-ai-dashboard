@@ -87,6 +87,33 @@ const WhyToggle = ({ title, why }) => (why ? (
   </details>
 ) : null);
 
+// Sáu cơ sở so với cùng kỳ tháng trước, cơ sở giảm nhiều nhất đứng đầu
+function FacilityStrip({ compare, paused }) {
+  if (!compare || !compare.facilities.length) return null;
+  const pausedSet = new Set((paused || []).map(p => p.facility));
+  const list = [...compare.facilities].sort((a, b) => (a.changePct ?? 0) - (b.changePct ?? 0));
+  return (
+    <div>
+      <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Từng cơ sở so với cùng kỳ {monthLabel(compare.month)}, giảm nhiều nhất trước</p>
+      <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-px bg-gray-200 dark:bg-gray-700 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700">
+        {list.map(f => (
+          <li key={f.facility} className="bg-white dark:bg-[#1e1e1e] px-3 py-2.5 min-w-0">
+            <p className="flex items-center gap-1.5 text-sm font-bold text-gray-900 dark:text-white">
+              {f.facility}
+              {pausedSet.has(f.facility) && <span className="rounded bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-bold text-gray-600 dark:text-gray-300">Tạm dừng</span>}
+            </p>
+            <p className={`text-base font-bold tabular-nums ${deltaColor(f.changePct)}`}>{fmtPct(f.changePct)}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-400 tabular-nums">{fmt(f.revenue)}</p>
+          </li>
+        ))}
+      </ul>
+      {compare.excluded.length > 0 && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Chưa so được: {compare.excluded.join(', ')}.</p>}
+    </div>
+  );
+}
+
+const trendWord = (t) => ({ up: 'tăng', flat: 'gần bằng', down: 'giảm' }[t]);
+
 // Nhận định AI: chỉ gọi khi bấm nút; bài đã viết được lưu và dùng lại khi số chưa đổi
 function Narrative({ month, refreshToggle }) {
   const [state, setState] = React.useState({ ready: false, narrative: null, busy: false, error: '' });
@@ -270,17 +297,31 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
       {!error && !c && <p className="text-sm text-gray-500 dark:text-gray-400">Đang phân tích...</p>}
       {c?.status === 'no_data' && <p className="text-sm text-gray-500 dark:text-gray-400">Tháng này chưa có số.</p>}
       {c?.status === 'too_early' && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Cần ít nhất 5 ngày có số ở mọi cơ sở, hiện mới đủ tới ngày {c.lastDay}{c.lagging.length > 0 ? ` (kế toán chưa nhập số của ${c.lagging.join(', ')})` : ''}.
-          {c.paused?.length > 0 && <span className="block mt-1">{c.paused.map(pauseLabel).join('; ')}; ngày nghỉ không tính là thiếu số.</span>}
-        </p>
+        <>
+          {c.revenue !== null && c.revenue !== undefined && (
+            <p className="text-lg md:text-xl font-bold text-gray-900 dark:text-white leading-snug text-pretty">
+              Tạm tính {c.lastDay} ngày đầu: <span className="tabular-nums">{fmt(c.revenue)}</span>
+              {c.vsPrevious && <>, {trendWord(c.vsPrevious.trend)} <span className={`tabular-nums ${deltaColor(c.vsPrevious.changePct)}`}>{fmtPct(c.vsPrevious.changePct)}</span> so với cùng {c.lastDay} ngày {monthLabel(c.previousMonth)}</>}.
+            </p>
+          )}
+          <FacilityStrip compare={c.vsPrevious} paused={c.paused} />
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            Kết luận đầy đủ có khi mọi cơ sở có từ 5 ngày số; hiện đủ tới ngày {c.lastDay}{c.lagging.length > 0 ? ` (kế toán chưa nhập số của ${c.lagging.join(', ')})` : ''}.
+            {c.paused?.length > 0 && <span className="block mt-1">{c.paused.map(pauseLabel).join('; ')}; ngày nghỉ không tính là thiếu số.</span>}
+          </p>
+        </>
       )}
 
       {ready && (
         <>
-          <ul className="list-disc pl-5 text-sm md:text-base text-gray-800 dark:text-gray-200 space-y-1">
-            {c.summary.map(line => <li key={line}>{line}</li>)}
-          </ul>
+          {c.summary.length > 0 && <p className="text-lg md:text-xl font-bold text-gray-900 dark:text-white leading-snug text-pretty">{c.summary[0]}</p>}
+          {c.summary.length > 1 && (
+            <ul className="list-disc pl-5 text-sm md:text-base text-gray-800 dark:text-gray-200 space-y-1">
+              {c.summary.slice(1).map(line => <li key={line}>{line}</li>)}
+            </ul>
+          )}
+
+          <FacilityStrip compare={c.vsPrevious} paused={c.paused} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             <Tile

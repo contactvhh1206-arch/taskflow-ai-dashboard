@@ -319,6 +319,19 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
         loadData();
       }, [selectedMonth, facilityList, refreshToggle, user]);
 
+      // Mục lục: trang dài, trên điện thoại nhảy thẳng tới phần cần xem
+      const SECTIONS = [
+         ['rev-conclusion', 'Kết luận'],
+         ['rev-forecast', 'Dự đoán'],
+         ['rev-charts', 'Thu chi'],
+         ['rev-sources', 'Nguồn khách'],
+         ['rev-heatmap', 'KPI từng ngày'],
+      ];
+      const jumpTo = (id) => {
+         if (id === 'rev-heatmap') setShowHeatmap(true);
+         requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      };
+
       const formatCurrency = (value) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
       const formatCurrencyShort = (value) => {
          if (Math.abs(value) >= 1e9) return (value / 1e9).toFixed(1) + ' Tỷ';
@@ -327,29 +340,27 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
       };
 
       return (
-         <div className="flex flex-col gap-6 p-6 overflow-y-auto custom-scrollbar h-[calc(100vh-120px)] animate-fade-in bg-gray-50 dark:bg-[#121212]">
+         <div className="flex flex-col gap-4 md:gap-6 p-3 md:p-6 overflow-y-auto custom-scrollbar h-[calc(100vh-120px)] animate-fade-in bg-gray-50 dark:bg-[#121212]">
            {/* Header & Filter */}
-           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-[#1e1e1e] p-4 md:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm shrink-0">
+           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 shrink-0">
              <div className="w-full md:w-auto">
                <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                 <span className="material-symbols-outlined text-teal-600">pie_chart</span> Tổng Quan Doanh Thu
+                 <span className="material-symbols-outlined text-teal-600" aria-hidden="true">pie_chart</span> Tổng quan doanh thu
                </h2>
-               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                 Thống kê chi tiết tài chính đa cơ sở
-               </p>
+               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Đơn vị: nghìn đồng</p>
              </div>
              <div className="flex flex-col items-start md:items-end gap-2 w-full md:w-auto">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
                    {user.role === 'FINANCE_DEPT' && (
                      <>
                         <input type="file" accept=".png,.jpg,.jpeg,.xlsx,.csv" className="hidden" ref={fileInputRef} onChange={processAIExtract} />
-                        <button onClick={handleAIExtractClick} className="px-4 py-2 w-full sm:w-auto justify-center bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/30 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-400 rounded-lg text-sm font-bold transition flex items-center gap-2 border border-purple-200 dark:border-purple-800">
+                        <button onClick={handleAIExtractClick} className="order-2 sm:order-none px-3 py-1.5 self-start sm:self-auto justify-center bg-white hover:bg-gray-50 dark:bg-[#1e1e1e] dark:hover:bg-[#252525] text-gray-700 dark:text-gray-300 rounded-lg text-sm font-bold transition flex items-center gap-1.5 border border-gray-200 dark:border-gray-700">
                           <span className="material-symbols-outlined text-[18px]">upload_file</span>
                           Nhập dữ liệu
                         </button>
                      </>
                    )}
-                    <div className="flex items-center justify-between gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                    <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
                       <label className="text-sm font-bold text-gray-700 dark:text-gray-300 whitespace-nowrap">Tháng tra cứu:</label>
                       <input 
                          type="month"
@@ -363,21 +374,42 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
              </div>
            </div>
 
-           <MonthConclusionPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} />
+           <nav aria-label="Mục lục trang" className="sticky -top-3 md:-top-6 z-20 -mx-3 md:-mx-6 px-3 md:px-6 py-2 bg-gray-50/95 dark:bg-[#121212]/95 backdrop-blur-sm shrink-0">
+             <ul className="flex gap-2 overflow-x-auto no-scrollbar">
+               {SECTIONS.map(([id, label]) => (
+                 <li key={id} className="shrink-0">
+                   <button onClick={() => jumpTo(id)} className="px-3 py-1.5 min-h-[36px] rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1e1e1e] text-sm font-bold text-gray-700 dark:text-gray-300 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600">
+                     {label}
+                   </button>
+                 </li>
+               ))}
+             </ul>
+           </nav>
 
-           <RevenueForecastPanel user={user} refreshToggle={refreshToggle} />
+           <div id="rev-conclusion" className="scroll-mt-16 shrink-0">
+             <MonthConclusionPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} />
+           </div>
 
-           <RevenueSummaryCharts selectedMonth={selectedMonth} facilityList={data} refreshToggle={refreshToggle} />
+           <div id="rev-forecast" className="scroll-mt-16 shrink-0">
+             <RevenueForecastPanel user={user} refreshToggle={refreshToggle} />
+           </div>
 
-           <RevenueSourcesPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} />
+           <div id="rev-charts" className="scroll-mt-16 shrink-0">
+             <RevenueSummaryCharts selectedMonth={selectedMonth} facilityList={data} refreshToggle={refreshToggle} />
+           </div>
+
+           <div id="rev-sources" className="scroll-mt-16 shrink-0">
+             <RevenueSourcesPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} />
+           </div>
 
            <button
+             id="rev-heatmap"
              onClick={() => setShowHeatmap(v => !v)}
              aria-expanded={showHeatmap}
-             className="self-start flex items-center gap-1 text-sm font-bold text-gray-700 dark:text-gray-300 hover:text-teal-700 dark:hover:text-teal-400 shrink-0"
+             className="scroll-mt-16 self-start flex items-center gap-1 min-h-[36px] text-sm font-bold text-gray-700 dark:text-gray-300 hover:text-teal-700 dark:hover:text-teal-400 shrink-0"
            >
              <span className="material-symbols-outlined text-[20px]">{showHeatmap ? 'expand_less' : 'expand_more'}</span>
-             {showHeatmap ? 'Thu gọn Heatmap KPI' : 'Xem Heatmap KPI'}
+             {showHeatmap ? 'Thu gọn KPI từng ngày' : 'Xem KPI từng ngày'}
            </button>
            {showHeatmap && <HeatmapKPI user={user} facilityList={data} selectedMonth={selectedMonth} refreshToggle={refreshToggle} />}
 

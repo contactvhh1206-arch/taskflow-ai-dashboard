@@ -160,7 +160,7 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
                 </div>
              </div>
              
-             <div className="overflow-auto custom-scrollbar relative max-h-[500px] border border-gray-200 dark:border-gray-700 rounded-lg">
+             <div className="overflow-x-auto md:overflow-auto custom-scrollbar relative md:max-h-[500px] border border-gray-200 dark:border-gray-700 rounded-lg">
                 <table className="w-full text-xs md:text-sm text-center border-collapse min-w-full md:min-w-[800px]">
                    <thead className="bg-gray-100 dark:bg-[#252525] sticky top-0 z-20 shadow-sm text-[10px] md:text-sm">
                      <tr>
