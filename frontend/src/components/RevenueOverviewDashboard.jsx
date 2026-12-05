@@ -15,6 +15,8 @@ import { fetchFinanceConfig } from '../services/dataService.js';
 export default function RevenueOverviewDashboard({ user, facilityList, globalFacilityFilter = 'ALL', setGlobalFacilityFilter = () => {} }) {
       const [selectedMonth, setSelectedMonth] = React.useState(new Date().toISOString().substring(0, 7));
       const [data, setData] = React.useState([]);
+      const [dataState, setDataState] = React.useState('loading'); // loading | ready | error
+      const pageRef = React.useRef(null);
       const [showHeatmap, setShowHeatmap] = React.useState(true);
       const [refreshToggle, setRefreshToggle] = React.useState(0);
       
@@ -313,8 +315,10 @@ export default function RevenueOverviewDashboard({ user, facilityList, globalFac
              
              const finalData = Object.values(aggregated).filter(f => f.is_active || f.revenue > 0);
              setData(finalData);
+             setDataState('ready');
              } catch (e) {
                 console.error(e);
+                setDataState('error');
              }
         };
         loadData();
@@ -334,9 +338,16 @@ export default function RevenueOverviewDashboard({ user, facilityList, globalFac
          ['rev-sources', 'Nguồn khách'],
          ['rev-heatmap', 'KPI từng ngày'],
       ];
+      // Chỉ cuộn khung của trang. scrollIntoView cuộn luôn cả khung app bên ngoài (overflow-hidden), làm lệch thanh trên.
       const jumpTo = (id) => {
          if (id === 'rev-heatmap') setShowHeatmap(true);
-         requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+         requestAnimationFrame(() => {
+            const page = pageRef.current;
+            const el = document.getElementById(id);
+            if (!page || !el) return;
+            const top = el.getBoundingClientRect().top - page.getBoundingClientRect().top + page.scrollTop - 64;
+            page.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+         });
       };
 
       const formatCurrency = (value) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
@@ -347,7 +358,7 @@ export default function RevenueOverviewDashboard({ user, facilityList, globalFac
       };
 
       return (
-         <div className="flex flex-col gap-4 md:gap-6 p-3 md:p-6 overflow-y-auto custom-scrollbar h-[calc(100vh-120px)] animate-fade-in bg-gray-50 dark:bg-[#121212]">
+         <div ref={pageRef} className="flex flex-col gap-4 md:gap-6 p-3 md:p-6 overflow-y-auto custom-scrollbar h-[calc(100vh-120px)] animate-fade-in bg-gray-50 dark:bg-[#121212]">
            {/* Header & Filter */}
            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 shrink-0">
              <div className="w-full md:w-auto">
@@ -400,7 +411,7 @@ export default function RevenueOverviewDashboard({ user, facilityList, globalFac
            </nav>
 
            <div id="rev-conclusion" className="scroll-mt-16 shrink-0">
-             <MonthConclusionPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} />
+             <MonthConclusionPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} facility={facility} />
            </div>
 
            <div id="rev-forecast" className="scroll-mt-16 shrink-0">
@@ -408,7 +419,16 @@ export default function RevenueOverviewDashboard({ user, facilityList, globalFac
            </div>
 
            <div id="rev-charts" className="scroll-mt-16 shrink-0">
-             <RevenueSummaryCharts selectedMonth={selectedMonth} facilityList={data} refreshToggle={refreshToggle} facility={facility} onFacilityChange={setFacility} />
+             {dataState === 'error' ? (
+               <div className="bg-white dark:bg-[#1e1e1e] rounded-xl border border-gray-200 dark:border-gray-800 p-4">
+                 <p className="text-sm text-red-600 dark:text-red-400" role="alert">Không tải được doanh thu theo ngày nên phần Thu chi chưa hiện được.</p>
+                 <button onClick={() => { setDataState('loading'); setRefreshToggle(v => v + 1); }} className="mt-2 min-h-[36px] text-sm font-bold text-teal-700 dark:text-teal-400 hover:underline">Thử lại</button>
+               </div>
+             ) : dataState === 'ready' && data.length === 0 ? (
+               <p className="text-sm text-gray-500 dark:text-gray-400">Tài khoản này chưa được xem cơ sở nào.</p>
+             ) : (
+               <RevenueSummaryCharts selectedMonth={selectedMonth} facilityList={data} refreshToggle={refreshToggle} facility={facility} onFacilityChange={setFacility} />
+             )}
            </div>
 
            <div id="rev-sources" className="scroll-mt-16 shrink-0">

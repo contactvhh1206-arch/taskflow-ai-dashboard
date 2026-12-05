@@ -88,26 +88,36 @@ const WhyToggle = ({ title, why }) => (why ? (
   </details>
 ) : null);
 
-// Sáu cơ sở so với cùng kỳ tháng trước, cơ sở giảm nhiều nhất đứng đầu
-function FacilityStrip({ compare, paused }) {
+// Sáu cơ sở so với cùng kỳ tháng trước, cơ sở giảm nhiều nhất đứng đầu.
+// Cơ sở tạm dừng là trạng thái riêng: màu xám, xếp cuối, % chỉ tính trên các ngày còn mở cửa.
+// selected: cơ sở đang lọc ở đầu trang, được tô đậm.
+function FacilityStrip({ compare, paused, selected = null }) {
   if (!compare || !compare.facilities.length) return null;
-  const pausedSet = new Set((paused || []).map(p => p.facility));
-  const list = [...compare.facilities].sort((a, b) => (a.changePct ?? 0) - (b.changePct ?? 0));
+  const pauseOf = Object.fromEntries((paused || []).map(p => [p.facility, p]));
+  const list = [...compare.facilities].sort((a, b) =>
+    (pauseOf[a.facility] ? 1 : 0) - (pauseOf[b.facility] ? 1 : 0) || (a.changePct ?? 0) - (b.changePct ?? 0));
+  const anyPaused = list.some(f => pauseOf[f.facility]);
   return (
     <div>
       <p className="text-xs font-bold text-gray-500 dark:text-gray-400 mb-2">Từng cơ sở so với cùng kỳ {monthLabel(compare.month)}, giảm nhiều nhất trước</p>
       <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-px bg-gray-200 dark:bg-gray-700 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700">
-        {list.map(f => (
-          <li key={f.facility} className="bg-white dark:bg-[#1e1e1e] px-3 py-2.5 min-w-0">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-gray-900 dark:text-white">
-              {f.facility}
-              {pausedSet.has(f.facility) && <span className="rounded bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-bold text-gray-600 dark:text-gray-300">Tạm dừng</span>}
-            </p>
-            <p className={`text-base font-bold tabular-nums ${deltaColor(f.changePct)}`}>{fmtPct(f.changePct)}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400 tabular-nums">{fmt(f.revenue)}</p>
-          </li>
-        ))}
+        {list.map(f => {
+          const pause = pauseOf[f.facility];
+          const isSelected = selected === f.facility;
+          return (
+            <li key={f.facility} aria-current={isSelected ? 'true' : undefined}
+              className={`px-3 py-2.5 min-w-0 ${pause ? 'bg-gray-50 dark:bg-[#252525]' : 'bg-white dark:bg-[#1e1e1e]'} ${isSelected ? 'ring-2 ring-inset ring-teal-600' : ''}`}>
+              <p className="flex items-center gap-1.5 text-sm font-bold text-gray-900 dark:text-white">
+                {f.facility}
+                {pause && <span className="rounded bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 text-[11px] font-bold text-gray-700 dark:text-gray-200">Tạm dừng</span>}
+              </p>
+              <p className={`text-base font-bold tabular-nums ${pause ? 'text-gray-600 dark:text-gray-300' : deltaColor(f.changePct)}`}>{fmtPct(f.changePct)}</p>
+              <p className="text-xs text-gray-600 dark:text-gray-400 tabular-nums">{pause ? `Nghỉ từ ${shortDay(pause.from)}` : fmt(f.revenue)}</p>
+            </li>
+          );
+        })}
       </ul>
+      {anyPaused && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Cơ sở tạm dừng: % tính trên trung bình các ngày còn mở cửa, không tính ngày nghỉ là giảm.</p>}
       {compare.excluded.length > 0 && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Chưa so được: {compare.excluded.join(', ')}.</p>}
     </div>
   );
@@ -257,7 +267,8 @@ function Details({ c }) {
   );
 }
 
-export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
+// facility: cơ sở đang lọc ở đầu trang. Kết luận luôn là toàn chuỗi; ô của cơ sở đó được tô đậm.
+export default function MonthConclusionPanel({ selectedMonth, refreshToggle, facility = null }) {
   const [state, setState] = React.useState({ loading: true, error: '', data: null });
   const [open, setOpen] = React.useState(false);
   const [reloadKey, setReloadKey] = React.useState(0);
@@ -288,6 +299,7 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
           </span>
         )}
       </div>
+      {facility && <p className="-mt-2 text-sm text-gray-700 dark:text-gray-300">Phần này là số <b>toàn chuỗi</b>, không theo bộ lọc. Ô <b>{facility}</b> được viền đậm trong dải cơ sở.</p>}
 
       {error && (
         <div>
@@ -305,7 +317,7 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
               {c.vsPrevious && <>, {trendWord(c.vsPrevious.trend)} <span className={`tabular-nums ${deltaColor(c.vsPrevious.changePct)}`}>{fmtPct(c.vsPrevious.changePct)}</span> so với cùng {c.lastDay} ngày {monthLabel(c.previousMonth)}</>}.
             </p>
           )}
-          <FacilityStrip compare={c.vsPrevious} paused={c.paused} />
+          <FacilityStrip compare={c.vsPrevious} paused={c.paused} selected={facility} />
           <p className="text-sm text-gray-600 dark:text-gray-400">
             Kết luận đầy đủ có khi mọi cơ sở có từ 5 ngày số; hiện đủ tới ngày {c.lastDay}{c.lagging.length > 0 ? ` (kế toán chưa nhập số của ${c.lagging.join(', ')})` : ''}.
             {c.paused?.length > 0 && <span className="block mt-1">{c.paused.map(pauseLabel).join('; ')}; ngày nghỉ không tính là thiếu số.</span>}
@@ -322,7 +334,7 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
             </ul>
           )}
 
-          <FacilityStrip compare={c.vsPrevious} paused={c.paused} />
+          <FacilityStrip compare={c.vsPrevious} paused={c.paused} selected={facility} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             <Tile
