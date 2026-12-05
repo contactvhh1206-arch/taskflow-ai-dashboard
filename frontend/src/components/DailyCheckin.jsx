@@ -7,7 +7,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://taskflow-ai-dashbo
 const uploadFileViaBackend = (blob, mimeType, ext) =>
   uploadFile(new File([blob], `upload_${Date.now()}.${ext}`, { type: mimeType }));
 
-export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFacilityId }) {
+export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFacilityId, facilityName }) {
   const { user } = useContext(AuthContext);
   const isSupervisor = user?.role === 'SUPERVISOR';
   const [previewImageUrl, setPreviewImageUrl] = useState(null);
@@ -530,14 +530,14 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
     const noteStr = hr.note || '';
     const isError = hr.status === 'thieu' && !noteStr.trim();
     return (
-      <div className={`p-4 bg-surface-container-low dark:bg-[#252525] rounded-xl border ${isError ? 'border-error/50 shadow-sm shadow-error/10' : 'border-outline-variant dark:border-gray-700 shadow-sm'} flex flex-col gap-3 transition-colors`}>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
-          <div className="flex bg-surface-container-highest dark:bg-[#1a1a1a] rounded-lg p-1 gap-1">
-            <button type="button" onClick={() => updateHR(field, 'status', 'du')} className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${hr.status === 'du' ? 'bg-success text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}>
+      <div className={`py-3 flex flex-col gap-2 ${isError ? 'pl-3 border-l-2 border-error' : ''}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{label}</span>
+          <div className="flex bg-white dark:bg-[#1a1a1a] border border-outline-variant dark:border-gray-700 rounded-lg p-0.5 gap-0.5">
+            <button type="button" aria-pressed={hr.status === 'du'} onClick={() => updateHR(field, 'status', 'du')} className={`min-h-[36px] px-3.5 py-1.5 text-sm font-semibold rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${hr.status === 'du' ? 'bg-success text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}>
               Đã sẵn sàng
             </button>
-            <button type="button" onClick={() => updateHR(field, 'status', 'thieu')} className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${hr.status === 'thieu' ? 'bg-error text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}>
+            <button type="button" aria-pressed={hr.status === 'thieu'} onClick={() => updateHR(field, 'status', 'thieu')} className={`min-h-[36px] px-3.5 py-1.5 text-sm font-semibold rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${hr.status === 'thieu' ? 'bg-error text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}>
               Cần hỗ trợ
             </button>
           </div>
@@ -548,7 +548,7 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
             placeholder="Nhập phương án điều phối (VD: Thiếu 1 Lễ tân, cần CS2 hỗ trợ)..." 
             value={noteStr} 
             onChange={(e) => updateHR(field, 'note', e.target.value)}
-            className={`w-full px-3 py-2 bg-white dark:bg-[#1a1a1a] border ${!noteStr.trim() ? 'border-error' : 'border-gray-300 dark:border-gray-600'} rounded-lg text-xs outline-none focus:ring-1 focus:ring-primary dark:text-white transition-colors placeholder-gray-400 min-h-[60px] resize-y`}
+            className={`w-full px-3 py-2 bg-white dark:bg-[#1a1a1a] border ${!noteStr.trim() ? 'border-error' : 'border-gray-300 dark:border-gray-600'} rounded-lg text-sm outline-none focus:ring-1 focus:ring-primary dark:text-white transition-colors placeholder-gray-500 min-h-[60px] resize-y`}
           />
         )}
       </div>
@@ -558,14 +558,14 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
   const renderSegment = (label, field, val1, label1, val2, label2) => {
     const isError = formData[field] === 'su_co' && (!formData[field + '_note'] || !formData[field + '_note'].trim());
     return (
-      <div className={`p-4 bg-surface-container-low dark:bg-[#252525] rounded-xl border ${isError ? 'border-error/50 shadow-sm shadow-error/10' : 'border-outline-variant dark:border-gray-700 shadow-sm'} flex flex-col gap-3 transition-colors`}>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
-          <div className="flex bg-surface-container-highest dark:bg-[#1a1a1a] rounded-lg p-1 gap-1">
-            <button type="button" onClick={() => setVal(field, val1)} className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${formData[field] === val1 ? 'bg-success text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}>
+      <div className={`py-3 flex flex-col gap-2 ${isError ? 'pl-3 border-l-2 border-error' : ''}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{label}</span>
+          <div className="flex bg-white dark:bg-[#1a1a1a] border border-outline-variant dark:border-gray-700 rounded-lg p-0.5 gap-0.5">
+            <button type="button" aria-pressed={formData[field] === val1} onClick={() => setVal(field, val1)} className={`min-h-[36px] px-3.5 py-1.5 text-sm font-semibold rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${formData[field] === val1 ? 'bg-success text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}>
               {label1}
             </button>
-            <button type="button" onClick={() => setVal(field, val2)} className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${formData[field] === val2 ? 'bg-error text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}>
+            <button type="button" aria-pressed={formData[field] === val2} onClick={() => setVal(field, val2)} className={`min-h-[36px] px-3.5 py-1.5 text-sm font-semibold rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${formData[field] === val2 ? 'bg-error text-white shadow-sm' : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}>
               {label2}
             </button>
           </div>
@@ -575,7 +575,7 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
             placeholder="Nhập mô tả sự cố (VD: Camera bị mờ)..." 
             value={formData[field + '_note'] || ''} 
             onChange={(e) => setVal(field + '_note', e.target.value)}
-            className={`w-full px-3 py-2 bg-white dark:bg-[#1a1a1a] border ${!formData[field + '_note']?.trim() ? 'border-error' : 'border-gray-300 dark:border-gray-600'} rounded-lg text-xs outline-none focus:ring-1 focus:ring-primary dark:text-white transition-colors placeholder-gray-400 min-h-[50px] resize-y`}
+            className={`w-full px-3 py-2 bg-white dark:bg-[#1a1a1a] border ${!formData[field + '_note']?.trim() ? 'border-error' : 'border-gray-300 dark:border-gray-600'} rounded-lg text-sm outline-none focus:ring-1 focus:ring-primary dark:text-white transition-colors placeholder-gray-500 min-h-[50px] resize-y`}
           />
         )}
       </div>
@@ -592,86 +592,217 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
 
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 mt-6">
-      {/* Tabs */}
-      <div className="flex flex-wrap sm:flex-nowrap justify-center gap-1 sm:gap-2 p-1.5 sm:p-1 bg-surface-container-low dark:bg-[#1e1e1e] rounded-xl border border-outline-variant dark:border-gray-800 w-full sm:w-fit mx-auto shadow-sm">
-        {/* Tab Điểm Danh chỉ hiển thị khi KHÔNG phải SUPERVISOR */}
+    <div className="w-full max-w-4xl mx-auto flex flex-col gap-5 mt-2 md:mt-4">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-2xl font-bold text-on-surface dark:text-white">Điểm danh</h1>
+        <p className="text-sm text-gray-600 dark:text-gray-400">{facilityName || 'Cơ sở của bạn'} · Ngày làm việc {today}</p>
+      </header>
+
+      <div role="tablist" aria-label="Điểm danh" className="flex sm:gap-6 border-b border-outline-variant dark:border-gray-800 overflow-x-auto [scrollbar-width:none]">
         {!isSupervisor && (
-          <button 
-            onClick={() => setActiveTab('checkin')} 
-            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2 sm:py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex-1 sm:flex-none ${activeTab === 'checkin' ? 'bg-white dark:bg-[#2a2a2a] text-primary shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
-          >
-            <span className="material-symbols-outlined text-[16px] sm:text-[20px]">fact_check</span>
-            Điểm Danh Hàng Ngày
+          <button role="tab" aria-selected={activeTab === 'checkin'} onClick={() => setActiveTab('checkin')} className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-1 py-3 -mb-px border-b-2 text-sm font-semibold whitespace-nowrap transition-colors ${activeTab === 'checkin' ? 'border-primary text-primary dark:text-teal-300 dark:border-teal-300' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}>
+            <span className="material-symbols-outlined text-[18px] hidden sm:inline" aria-hidden="true">fact_check</span>
+            Hôm nay
           </button>
         )}
-        <button 
-          onClick={() => setActiveTab('history')} 
-          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2 sm:py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex-1 sm:flex-none ${activeTab === 'history' ? 'bg-white dark:bg-[#2a2a2a] text-primary shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
-        >
-          <span className="material-symbols-outlined text-[16px] sm:text-[20px]">history</span>
-          Lịch Sử Báo Cáo
+        <button role="tab" aria-selected={activeTab === 'history'} onClick={() => setActiveTab('history')} className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-1 py-3 -mb-px border-b-2 text-sm font-semibold whitespace-nowrap transition-colors ${activeTab === 'history' ? 'border-primary text-primary dark:text-teal-300 dark:border-teal-300' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}>
+          <span className="material-symbols-outlined text-[18px] hidden sm:inline" aria-hidden="true">history</span>
+          <span className="sm:hidden">Báo cáo</span><span className="hidden sm:inline">Lịch sử báo cáo</span>
         </button>
-        <button 
-          onClick={() => setActiveTab('log_history')} 
-          className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2 sm:py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex-1 sm:flex-none ${activeTab === 'log_history' ? 'bg-white dark:bg-[#2a2a2a] text-secondary shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'}`}
-        >
-          <span className="material-symbols-outlined text-[16px] sm:text-[20px]">history_edu</span>
-          Nhật Ký Vận Hành
+        <button role="tab" aria-selected={activeTab === 'log_history'} onClick={() => setActiveTab('log_history')} className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-1 py-3 -mb-px border-b-2 text-sm font-semibold whitespace-nowrap transition-colors ${activeTab === 'log_history' ? 'border-primary text-primary dark:text-teal-300 dark:border-teal-300' : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'}`}>
+          <span className="material-symbols-outlined text-[18px] hidden sm:inline" aria-hidden="true">history_edu</span>
+          <span className="sm:hidden">Nhật ký</span><span className="hidden sm:inline">Nhật ký vận hành</span>
         </button>
       </div>
 
       {activeTab === 'checkin' && (
         <div className="flex flex-col gap-6 animate-fade-in">
-          {/* Thẻ trạng thái báo cáo */}
-      <div className="bg-white dark:bg-[#1e1e1e] p-5 rounded-2xl border border-outline-variant dark:border-gray-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 animate-fade-in">
-        <div>
-          <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">analytics</span> Trạng thái Báo cáo Hôm nay
-          </h3>
-          <p className="text-xs text-gray-500 mt-1">Cơ sở: <span className="font-medium text-gray-700 dark:text-gray-300">{user?.facility_id}</span> | Ngày: {today}</p>
-        </div>
-        <div className="flex gap-4 md:gap-6 flex-wrap">
-          <div className="flex flex-col gap-1 text-sm md:border-l border-gray-200 dark:border-gray-700 md:pl-5">
-            <span className="font-semibold dark:text-gray-200">Ca 1 (Sáng)</span>
-            {ca1Status ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-xs text-success dark:text-green-400"><span className="w-2 h-2 rounded-full bg-success"></span> Đã báo cáo lúc {ca1Status.timestamp}</span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 font-medium text-xs text-error dark:text-red-400"><span className="w-2 h-2 rounded-full bg-error animate-pulse"></span> Chưa báo cáo</span>
-            )}
-          </div>
-          <div className="flex flex-col gap-1 text-sm md:border-l border-gray-200 dark:border-gray-700 md:pl-5">
-            <span className="font-semibold dark:text-gray-200">Ca Lỡ (Giữa ca)</span>
-            {caLoStatus ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-xs text-success dark:text-green-400"><span className="w-2 h-2 rounded-full bg-success"></span> Đã báo cáo lúc {caLoStatus.timestamp}</span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 font-medium text-xs text-error dark:text-red-400"><span className="w-2 h-2 rounded-full bg-error animate-pulse"></span> Chưa báo cáo</span>
-            )}
-          </div>
-          <div className="flex flex-col gap-1 text-sm md:border-l border-gray-200 dark:border-gray-700 md:pl-5">
-            <span className="font-semibold dark:text-gray-200">Ca 2 (Chiều/Tối)</span>
-            {ca2Status ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-xs text-success dark:text-green-400"><span className="w-2 h-2 rounded-full bg-success"></span> Đã báo cáo lúc {ca2Status.timestamp}</span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 font-medium text-xs text-error dark:text-red-400"><span className="w-2 h-2 rounded-full bg-error animate-pulse"></span> Chưa báo cáo</span>
-            )}
-          </div>
-        </div>
-      </div>
+          {/* Trạng thái 3 ca hôm nay */}
+          <section aria-label="Trạng thái báo cáo hôm nay" className="grid grid-cols-3 gap-2 sm:gap-3">
+            {[['Ca 1', 'Sáng', ca1Status], ['Ca Lỡ', 'Giữa ca', caLoStatus], ['Ca 2', 'Chiều tối', ca2Status]].map(([shift, sub, st]) => (
+              <div key={shift} className={`rounded-xl border p-3 sm:p-4 flex flex-col gap-1 ${st ? 'border-success/30 bg-success-container/60 dark:bg-green-900/20 dark:border-green-800' : 'border-outline-variant dark:border-gray-800 bg-white dark:bg-[#1e1e1e]'}`}>
+                <span className="text-sm font-semibold text-gray-900 dark:text-white">{shift} <span className="font-normal text-gray-600 dark:text-gray-400 hidden sm:inline">· {sub}</span></span>
+                {st ? (
+                  <span className="inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-success dark:text-green-400">
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                    Đã báo cáo {st.timestamp}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+                    <span className="w-2 h-2 rounded-full border-2 border-gray-400" aria-hidden="true"></span>
+                    Chưa báo cáo
+                  </span>
+                )}
+              </div>
+            ))}
+          </section>
 
+      <section aria-labelledby="checkin-form-title" className="bg-white dark:bg-[#1e1e1e] w-full rounded-xl border border-outline-variant dark:border-gray-800 flex flex-col">
+        <div className="px-4 sm:px-6 pt-5 pb-4 border-b border-outline-variant dark:border-gray-800">
+          <h2 id="checkin-form-title" className="text-base font-semibold text-on-surface dark:text-white">Báo cáo đầu ca</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">Chọn ca, kiểm tra nhân sự, thiết bị và vệ sinh rồi xác nhận.</p>
+        </div>
+
+      <form onSubmit={handleSubmit} className="flex-1 px-4 sm:px-6 py-5 space-y-6">
+        {/* Chọn Ca */}
+        <div>
+          <h3 id="shift-label" className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">Ca làm việc</h3>
+          <div role="radiogroup" aria-labelledby="shift-label" className="grid grid-cols-3 gap-2">
+            <label className={`flex flex-col items-center justify-center text-center px-2 py-2.5 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${selectedShift === 'Ca 1' ? 'border-primary bg-primary/10 text-primary dark:text-teal-300 dark:border-teal-400 ring-1 ring-primary' : 'border-outline-variant dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+              <input type="radio" name="shift" value="Ca 1" checked={selectedShift === 'Ca 1'} onChange={(e) => setSelectedShift(e.target.value)} className="sr-only" />
+              <span className="font-semibold text-sm">Ca 1</span><span className="text-xs">Sáng</span>
+            </label>
+            <label className={`flex flex-col items-center justify-center text-center px-2 py-2.5 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${selectedShift === 'Ca Lỡ' ? 'border-primary bg-primary/10 text-primary dark:text-teal-300 dark:border-teal-400 ring-1 ring-primary' : 'border-outline-variant dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+              <input type="radio" name="shift" value="Ca Lỡ" checked={selectedShift === 'Ca Lỡ'} onChange={(e) => setSelectedShift(e.target.value)} className="sr-only" />
+              <span className="font-semibold text-sm">Ca Lỡ</span><span className="text-xs">Giữa ca</span>
+            </label>
+            <label className={`flex flex-col items-center justify-center text-center px-2 py-2.5 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${selectedShift === 'Ca 2' ? 'border-primary bg-primary/10 text-primary dark:text-teal-300 dark:border-teal-400 ring-1 ring-primary' : 'border-outline-variant dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+              <input type="radio" name="shift" value="Ca 2" checked={selectedShift === 'Ca 2'} onChange={(e) => setSelectedShift(e.target.value)} className="sr-only" />
+              <span className="font-semibold text-sm">Ca 2</span><span className="text-xs">Chiều tối</span>
+            </label>
+          </div>
+        </div>
+
+        {/* Nhóm 1: Nhân sự */}
+        <div className="pt-5 border-t border-outline-variant dark:border-gray-800">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">Nhân sự</h3>
+          <div className="divide-y divide-outline-variant dark:divide-gray-800">
+            {renderHRSegment('Lễ tân', 'hr_letan')}
+            {renderHRSegment('Bảo vệ', 'hr_baove')}
+            {renderHRSegment('Clocker', 'hr_clocker')}
+            {renderHRSegment('KTV', 'hr_ktv')}
+          </div>
+          
+          <div className="divide-y divide-outline-variant dark:divide-gray-800 border-t border-outline-variant dark:border-gray-800">
+            <div className="py-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-error" aria-hidden="true"></span> Nghỉ không phép</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setVal('manual_unauth', Math.max(0, (formData.manual_unauth || 0) - 1))} className="w-9 h-9 flex items-center justify-center rounded-full bg-white dark:bg-gray-700 border border-outline-variant dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 transition-colors font-bold select-none" disabled={isSubmitted}>-</button>
+                  <input 
+                    type="number" 
+                    min="0" 
+                    value={formData.manual_unauth !== undefined ? formData.manual_unauth : 0} 
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value);
+                      if (!isNaN(val) && val >= 0) setVal('manual_unauth', val);
+                    }}
+                    onBlur={(e) => {
+                      if (e.target.value === '' || isNaN(parseInt(e.target.value))) setVal('manual_unauth', 0);
+                    }}
+                    aria-label="Số người nghỉ không phép" className="w-12 text-center font-bold text-gray-900 dark:text-white tabular-nums bg-transparent outline-none border-none appearance-none focus-visible:ring-1 focus-visible:ring-primary rounded" 
+                  />
+                  <button type="button" onClick={() => setVal('manual_unauth', (formData.manual_unauth || 0) + 1)} className="w-9 h-9 flex items-center justify-center rounded-full bg-white dark:bg-gray-700 border border-outline-variant dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 transition-colors font-bold select-none">+</button>
+                </div>
+              </div>
+              {formData.manual_unauth > 0 && (
+                <input 
+                  type="text" 
+                  placeholder="Nhập ghi chú lý do/phương án..." 
+                  value={formData.manual_unauth_note || ''} 
+                  onChange={(e) => setVal('manual_unauth_note', e.target.value)} 
+                  className={`w-full mt-1 px-3 py-2 bg-gray-50 dark:bg-[#1a1a1a] border rounded-lg text-sm outline-none transition-all ${(!formData.manual_unauth_note || !formData.manual_unauth_note.trim()) && !isSubmitted ? 'border-error focus:ring-1 focus:ring-error' : 'border-gray-200 dark:border-gray-700 focus:ring-1 focus:ring-primary'} dark:text-white`} 
+                />
+              )}
+            </div>
+            <div className="py-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-amber-500" aria-hidden="true"></span> Nghỉ có phép</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setVal('manual_auth', Math.max(0, (formData.manual_auth || 0) - 1))} className="w-9 h-9 flex items-center justify-center rounded-full bg-white dark:bg-gray-700 border border-outline-variant dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 transition-colors font-bold select-none">-</button>
+                  <input 
+                    type="number" 
+                    min="0" 
+                    value={formData.manual_auth !== undefined ? formData.manual_auth : 0} 
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value);
+                      if (!isNaN(val) && val >= 0) setVal('manual_auth', val);
+                    }}
+                    onBlur={(e) => {
+                      if (e.target.value === '' || isNaN(parseInt(e.target.value))) setVal('manual_auth', 0);
+                    }}
+                    aria-label="Số người nghỉ có phép" className="w-12 text-center font-bold text-gray-900 dark:text-white tabular-nums bg-transparent outline-none border-none appearance-none focus-visible:ring-1 focus-visible:ring-primary rounded" 
+                  />
+                  <button type="button" onClick={() => setVal('manual_auth', (formData.manual_auth || 0) + 1)} className="w-9 h-9 flex items-center justify-center rounded-full bg-white dark:bg-gray-700 border border-outline-variant dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 transition-colors font-bold select-none">+</button>
+                </div>
+              </div>
+              {formData.manual_auth > 0 && (
+                <input 
+                  type="text" 
+                  placeholder="Nhập ghi chú lý do/phương án..." 
+                  value={formData.manual_auth_note || ''} 
+                  onChange={(e) => setVal('manual_auth_note', e.target.value)} 
+                  className={`w-full mt-1 px-3 py-2 bg-gray-50 dark:bg-[#1a1a1a] border rounded-lg text-sm outline-none transition-all ${(!formData.manual_auth_note || !formData.manual_auth_note.trim()) && !isSubmitted ? 'border-error focus:ring-1 focus:ring-error' : 'border-gray-200 dark:border-gray-700 focus:ring-1 focus:ring-primary'} dark:text-white`} 
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Nhóm 2: Thiết bị */}
+        <div className="pt-5 border-t border-outline-variant dark:border-gray-800">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">Thiết bị và cơ sở vật chất</h3>
+          <div className="divide-y divide-outline-variant dark:divide-gray-800 mb-3">
+            {renderSegment('Camera', 'eq_camera', 'binh_thuong', 'Bình thường', 'su_co', 'Sự cố')}
+            {renderSegment('Máy tính', 'eq_maytinh', 'binh_thuong', 'Bình thường', 'su_co', 'Sự cố')}
+            {renderSegment('Đèn bảng hiệu', 'eq_den', 'binh_thuong', 'Bình thường', 'su_co', 'Sự cố')}
+            {renderSegment('Máy lạnh', 'eq_maylanh', 'binh_thuong', 'Bình thường', 'su_co', 'Sự cố')}
+          </div>
+          <input type="text" placeholder="Thiết bị khác cần ghi chú (nếu có)" aria-label="Ghi chú thiết bị khác" value={formData.eq_other} onChange={e => setVal('eq_other', e.target.value)} className={`w-full px-3.5 py-2.5 bg-white dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none transition-all dark:text-white placeholder-gray-500`} />
+        </div>
+
+        {/* Nhóm 3: Vệ sinh */}
+        <div className="pt-5 border-t border-outline-variant dark:border-gray-800">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">Vệ sinh</h3>
+          <label className={`flex items-center gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${formData.cleaning_done ? 'border-success bg-success-container/60 dark:bg-success/10' : 'border-outline-variant dark:border-gray-700 bg-surface-container-low dark:bg-[#252525] hover:bg-surface-container-high'}`}>
+            <div className={`w-6 h-6 rounded border flex items-center justify-center transition-colors ${formData.cleaning_done ? 'bg-success border-success text-white' : 'border-gray-400 dark:border-gray-600'}`}>
+              {formData.cleaning_done && <span className="material-symbols-outlined text-[18px]">check</span>}
+            </div>
+            <input type="checkbox" checked={formData.cleaning_done} onChange={e => setVal('cleaning_done', e.target.checked)} className="sr-only" />
+            <span className="font-semibold text-sm text-gray-900 dark:text-white">Cơ sở đã vệ sinh xong, sạch sẽ</span>
+          </label>
+        </div>
+
+      </form>
+
+        <div className={`${isSubmitted ? '' : 'sticky bottom-0 z-20'} border-t border-outline-variant dark:border-gray-800 bg-white/95 dark:bg-[#1e1e1e]/95 backdrop-blur flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-4 shrink-0 rounded-b-xl px-4 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]`}>
+          {!isFormValid && ((formData.manual_unauth > 0 && (!formData.manual_unauth_note || !formData.manual_unauth_note.trim())) || (formData.manual_auth > 0 && (!formData.manual_auth_note || !formData.manual_auth_note.trim()))) && !isSubmitted && (
+            <div role="alert" className="sm:mr-auto text-sm text-error dark:text-red-400">
+              Có người nghỉ thì cần ghi lý do hoặc phương án bù người.
+            </div>
+          )}
+          {!isFormValid && ['eq_camera', 'eq_maytinh', 'eq_den', 'eq_maylanh'].some(field => formData[field] === 'su_co' && (!formData[field + '_note'] || !formData[field + '_note'].trim())) && !isSubmitted && (
+            <div role="alert" className="sm:mr-auto text-sm text-error dark:text-red-400">
+              Thiết bị báo sự cố cần ghi mô tả.
+            </div>
+          )}
+          {isSubmitted ? (
+            <div role="status" className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-success dark:text-green-400 bg-success-container dark:bg-green-900/20 w-full justify-center">
+              <span className="material-symbols-outlined">check_circle</span>
+              Ca làm việc này đã hoàn tất báo cáo lúc {submittedTime}
+            </div>
+          ) : (
+            <button type="submit" onClick={handleSubmit} disabled={loading || !isFormValid} className="bg-primary hover:bg-primary-container text-white px-5 py-2.5 min-h-[44px] rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 disabled:bg-gray-300 disabled:text-gray-600 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 disabled:cursor-not-allowed">
+              {loading ? <span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span> : <span className="material-symbols-outlined text-[18px]">{checkins.some(c => String(c.org_unit) === String(user.facility_id) && c.date === today && c.shift === selectedShift) ? 'update' : 'how_to_reg'}</span>}
+              {checkins.some(c => String(c.org_unit) === String(user.facility_id) && c.date === today && c.shift === selectedShift) ? `Cập nhật báo cáo ${selectedShift}` : `Gửi báo cáo ${selectedShift}`}
+            </button>
+          )}
+        </div>
+      </section>
 
       {/* Nhật ký vận hành hôm nay */}
-      <div className="bg-white dark:bg-[#1e1e1e] p-6 rounded-2xl border border-outline-variant dark:border-gray-800 shadow-sm flex flex-col gap-5 animate-fade-in">
-        <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary">book</span> Nhật ký vận hành hôm nay
-        </h3>
+      <section aria-labelledby="log-today-title" className="bg-white dark:bg-[#1e1e1e] p-4 sm:p-6 rounded-xl border border-outline-variant dark:border-gray-800 flex flex-col gap-4">
+        <div>
+          <h2 id="log-today-title" className="text-base font-semibold text-on-surface dark:text-white">Nhật ký vận hành hôm nay</h2>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">Ghi nhanh sự cố, việc phát sinh trong ngày. Có thể kèm ảnh hoặc ghi âm.</p>
+        </div>
         
         <div className="flex flex-col gap-3">
           <textarea 
-            placeholder="Nhập ghi chú nhanh, sự cố, hoặc hiện trạng..." 
+            placeholder="Ví dụ: 14h máy lạnh phòng 3 chảy nước, đã gọi thợ" 
             value={logContent} 
             onChange={(e) => setLogContent(e.target.value)}
-            className="w-full px-4 py-3 bg-surface-container-lowest dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-xl text-sm focus:ring-2 focus:ring-primary outline-none transition-all dark:text-white min-h-[80px] resize-y"
+            aria-label="Nội dung nhật ký" className="w-full px-3.5 py-3 bg-white dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none transition-all dark:text-white placeholder-gray-500 min-h-[80px] resize-y"
           />
           {logImage && (
             <div className="relative w-max mt-2">
@@ -697,11 +828,11 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 mt-1">
             <div className="flex flex-wrap gap-2">
-              <label className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl cursor-pointer transition-colors text-sm font-semibold">
+              <label className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 border border-outline-variant dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg cursor-pointer transition-colors text-sm font-semibold">
                 <span className="material-symbols-outlined text-[18px]">image</span> Đính kèm ảnh
                 <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
               </label>
-              <label className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl cursor-pointer transition-colors text-sm font-semibold">
+              <label className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 border border-outline-variant dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg cursor-pointer transition-colors text-sm font-semibold">
                 <span className="material-symbols-outlined text-[18px]">photo_camera</span> Chụp hình
                 <input type="file" accept="image/*" capture="environment" onChange={handleImageUpload} className="hidden" />
               </label>
@@ -710,17 +841,17 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
                   <span className="material-symbols-outlined text-[18px]">stop_circle</span> Đang thu... {formatTime(recordingTime)}
                 </button>
               ) : (
-                <button onClick={startRecording} className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl transition-colors text-sm font-semibold">
+                <button onClick={startRecording} className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 border border-outline-variant dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg transition-colors text-sm font-semibold">
                   <span className="material-symbols-outlined text-[18px]">mic</span> Ghi âm
                 </button>
               )}
-              <label className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl cursor-pointer transition-colors text-sm font-semibold">
+              <label className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 border border-outline-variant dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg cursor-pointer transition-colors text-sm font-semibold">
                 <span className="material-symbols-outlined text-[18px]">upload_file</span> Tải file ghi âm
                 <input type="file" accept="audio/*" onChange={handleAudioFileUpload} className="hidden" />
               </label>
             </div>
-            <button onClick={handleAddLog} disabled={!logContent.trim() && !logImage && !logAudio} className="bg-primary hover:bg-primary/90 disabled:bg-primary/50 text-white px-6 py-2 rounded-xl text-sm font-bold transition-all shadow-sm flex items-center gap-2 shrink-0">
-              <span className="material-symbols-outlined text-[18px]">send</span> Gửi
+            <button onClick={handleAddLog} disabled={!logContent.trim() && !logImage && !logAudio} className="bg-primary hover:bg-primary-container disabled:bg-gray-300 disabled:text-gray-600 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 disabled:cursor-not-allowed text-white px-5 py-2 min-h-[40px] rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 shrink-0">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">send</span> Gửi nhật ký
             </button>
           </div>
         </div>
@@ -738,8 +869,8 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-primary">{log.timestamp}</span>
                     {log.editHistory && log.editHistory.length > 0 && (
-                      <button onClick={() => setViewingHistoryLog(log)} className="text-[10px] text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 font-medium italic transition-colors">
-                        (Đã chỉnh sửa)
+                      <button onClick={() => setViewingHistoryLog(log)} className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 underline-offset-2 hover:underline transition-colors">
+                        Đã sửa
                       </button>
                     )}
                     {String(user?.facility_id) === String(log.org_unit) && (
@@ -748,14 +879,14 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
                           setEditingLogId(log.id);
                           setEditingLogContent(log.content);
                         }} 
-                        className="opacity-0 group-hover:opacity-100 transition-opacity ml-auto text-gray-400 hover:text-primary p-1"
-                        title="Chỉnh sửa nhật ký"
+                        className="sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity ml-auto text-gray-500 hover:text-primary p-1"
+                        title="Chỉnh sửa nhật ký" aria-label="Chỉnh sửa nhật ký"
                       >
                         <span className="material-symbols-outlined text-[16px]">edit</span>
                       </button>
                     )}
                   </div>
-                  <div className="bg-gray-50 dark:bg-[#252525] p-3.5 rounded-xl border border-gray-100 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 break-words whitespace-pre-wrap relative">
+                  <div className="text-sm text-gray-800 dark:text-gray-200 break-words whitespace-pre-wrap relative">
                     {editingLogId === log.id ? (
                       <div className="flex flex-col gap-2">
                         <textarea 
@@ -795,186 +926,17 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
             ))}
           </div>
         )}
-      </div>
-
-      <div className="bg-white dark:bg-[#1e1e1e] w-full rounded-2xl shadow-sm border border-outline-variant dark:border-gray-800 flex flex-col animate-fade-in">
-        <div className="p-6 border-b border-outline-variant dark:border-gray-800 bg-gradient-to-r from-primary/10 to-transparent flex justify-between items-start">
-          <div>
-            <h2 className="text-xl font-bold text-on-surface dark:text-white flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-2xl">fact_check</span>
-              Báo Cáo Đầu Ca (Check-in)
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Cơ sở: <span className="font-bold text-primary dark:text-blue-400">{user?.facility_id}</span></p>
-          </div>
-        </div>
-
-      <form onSubmit={handleSubmit} className="flex-1 p-6 space-y-6">
-        {/* Chọn Ca */}
-        <div>
-          <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-3 flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-gray-400">schedule</span> Chọn Ca Làm Việc
-          </h3>
-          <div className="flex gap-4">
-            <label className={`flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border-2 cursor-pointer transition-all ${selectedShift === 'Ca 1' ? 'border-primary bg-primary/5 text-primary dark:bg-primary/20' : 'border-outline-variant dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
-              <input type="radio" name="shift" value="Ca 1" checked={selectedShift === 'Ca 1'} onChange={(e) => setSelectedShift(e.target.value)} className="hidden" />
-              <span className="font-bold text-sm">Ca 1 (Sáng)</span>
-            </label>
-            <label className={`flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border-2 cursor-pointer transition-all ${selectedShift === 'Ca Lỡ' ? 'border-primary bg-primary/5 text-primary dark:bg-primary/20' : 'border-outline-variant dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
-              <input type="radio" name="shift" value="Ca Lỡ" checked={selectedShift === 'Ca Lỡ'} onChange={(e) => setSelectedShift(e.target.value)} className="hidden" />
-              <span className="font-bold text-sm">Ca Lỡ (Giữa ca)</span>
-            </label>
-            <label className={`flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border-2 cursor-pointer transition-all ${selectedShift === 'Ca 2' ? 'border-primary bg-primary/5 text-primary dark:bg-primary/20' : 'border-outline-variant dark:border-gray-700 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
-              <input type="radio" name="shift" value="Ca 2" checked={selectedShift === 'Ca 2'} onChange={(e) => setSelectedShift(e.target.value)} className="hidden" />
-              <span className="font-bold text-sm">Ca 2 (Chiều/Tối)</span>
-            </label>
-          </div>
-        </div>
-
-        {/* Nhóm 1: Nhân sự */}
-        <div className="bg-white dark:bg-[#1e1e1e] p-5 rounded-2xl border border-outline-variant dark:border-gray-800 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-gray-400">groups</span> Nhóm 1 - Nhân Sự
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {renderHRSegment('Lễ tân', 'hr_letan')}
-            {renderHRSegment('Bảo vệ', 'hr_baove')}
-            {renderHRSegment('Clocker', 'hr_clocker')}
-            {renderHRSegment('KTV', 'hr_ktv')}
-          </div>
-          
-          <div className="mt-4 p-4 border border-outline-variant dark:border-gray-700 bg-surface-container-highest dark:bg-[#1a1a1a] rounded-xl flex flex-col md:flex-row gap-4">
-            <div className="flex-1 flex flex-col gap-2 bg-white dark:bg-[#252525] p-3 rounded-lg border border-gray-200 dark:border-gray-600">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-error flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-error"></span> Nghỉ không phép</span>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setVal('manual_unauth', Math.max(0, (formData.manual_unauth || 0) - 1))} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 active:bg-gray-300 dark:active:bg-gray-500 text-gray-700 dark:text-gray-300 transition-colors font-bold select-none" disabled={isSubmitted}>-</button>
-                  <input 
-                    type="number" 
-                    min="0" 
-                    value={formData.manual_unauth !== undefined ? formData.manual_unauth : 0} 
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value);
-                      if (!isNaN(val) && val >= 0) setVal('manual_unauth', val);
-                    }}
-                    onBlur={(e) => {
-                      if (e.target.value === '' || isNaN(parseInt(e.target.value))) setVal('manual_unauth', 0);
-                    }}
-                    className="w-12 text-center font-bold text-error bg-transparent outline-none border-none appearance-none" 
-                  />
-                  <button type="button" onClick={() => setVal('manual_unauth', (formData.manual_unauth || 0) + 1)} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 active:bg-gray-300 dark:active:bg-gray-500 text-gray-700 dark:text-gray-300 transition-colors font-bold select-none">+</button>
-                </div>
-              </div>
-              {formData.manual_unauth > 0 && (
-                <input 
-                  type="text" 
-                  placeholder="Nhập ghi chú lý do/phương án..." 
-                  value={formData.manual_unauth_note || ''} 
-                  onChange={(e) => setVal('manual_unauth_note', e.target.value)} 
-                  className={`w-full mt-1 px-3 py-2 bg-gray-50 dark:bg-[#1a1a1a] border rounded-lg text-sm outline-none transition-all ${(!formData.manual_unauth_note || !formData.manual_unauth_note.trim()) && !isSubmitted ? 'border-error focus:ring-1 focus:ring-error' : 'border-gray-200 dark:border-gray-700 focus:ring-1 focus:ring-primary'} dark:text-white`} 
-                />
-              )}
-            </div>
-            <div className="flex-1 flex flex-col gap-2 bg-white dark:bg-[#252525] p-3 rounded-lg border border-gray-200 dark:border-gray-600">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-orange-500 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-orange-500"></span> Nghỉ có phép</span>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setVal('manual_auth', Math.max(0, (formData.manual_auth || 0) - 1))} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 active:bg-gray-300 dark:active:bg-gray-500 text-gray-700 dark:text-gray-300 transition-colors font-bold select-none">-</button>
-                  <input 
-                    type="number" 
-                    min="0" 
-                    value={formData.manual_auth !== undefined ? formData.manual_auth : 0} 
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value);
-                      if (!isNaN(val) && val >= 0) setVal('manual_auth', val);
-                    }}
-                    onBlur={(e) => {
-                      if (e.target.value === '' || isNaN(parseInt(e.target.value))) setVal('manual_auth', 0);
-                    }}
-                    className="w-12 text-center font-bold text-orange-500 bg-transparent outline-none border-none appearance-none" 
-                  />
-                  <button type="button" onClick={() => setVal('manual_auth', (formData.manual_auth || 0) + 1)} className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 active:bg-gray-300 dark:active:bg-gray-500 text-gray-700 dark:text-gray-300 transition-colors font-bold select-none">+</button>
-                </div>
-              </div>
-              {formData.manual_auth > 0 && (
-                <input 
-                  type="text" 
-                  placeholder="Nhập ghi chú lý do/phương án..." 
-                  value={formData.manual_auth_note || ''} 
-                  onChange={(e) => setVal('manual_auth_note', e.target.value)} 
-                  className={`w-full mt-1 px-3 py-2 bg-gray-50 dark:bg-[#1a1a1a] border rounded-lg text-sm outline-none transition-all ${(!formData.manual_auth_note || !formData.manual_auth_note.trim()) && !isSubmitted ? 'border-error focus:ring-1 focus:ring-error' : 'border-gray-200 dark:border-gray-700 focus:ring-1 focus:ring-primary'} dark:text-white`} 
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Nhóm 2: Thiết bị */}
-        <div className="bg-white dark:bg-[#1e1e1e] p-5 rounded-2xl border border-outline-variant dark:border-gray-800 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-gray-400">build</span> Nhóm 2 - Thiết Bị & Cơ Sở Vật Chất
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            {renderSegment('Camera', 'eq_camera', 'binh_thuong', 'B.Thường', 'su_co', 'Sự cố')}
-            {renderSegment('Máy tính', 'eq_maytinh', 'binh_thuong', 'B.Thường', 'su_co', 'Sự cố')}
-            {renderSegment('Đèn bảng hiệu', 'eq_den', 'binh_thuong', 'B.Thường', 'su_co', 'Sự cố')}
-            {renderSegment('Máy lạnh', 'eq_maylanh', 'binh_thuong', 'B.Thường', 'su_co', 'Sự cố')}
-          </div>
-          <input type="text" placeholder="Ghi chú thêm thiết bị khác (nếu có)..." value={formData.eq_other} onChange={e => setVal('eq_other', e.target.value)} className={`w-full px-4 py-2.5 bg-surface-container-low dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-xl text-sm focus:ring-2 focus:ring-primary outline-none transition-all dark:text-white`} />
-        </div>
-
-        {/* Nhóm 3: Vệ sinh */}
-        <div className={`bg-white dark:bg-[#1e1e1e] p-5 rounded-2xl border border-outline-variant dark:border-gray-800 shadow-sm`}>
-          <h3 className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-4 flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-gray-400">cleaning_services</span> Nhóm 3 - Vệ Sinh
-          </h3>
-          <label className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${formData.cleaning_done ? 'border-success bg-success/5 dark:bg-success/10' : 'border-outline-variant dark:border-gray-700 bg-surface-container-low dark:bg-[#252525] hover:bg-surface-container-high'}`}>
-            <div className={`w-6 h-6 rounded border flex items-center justify-center transition-colors ${formData.cleaning_done ? 'bg-success border-success text-white' : 'border-gray-400 dark:border-gray-600'}`}>
-              {formData.cleaning_done && <span className="material-symbols-outlined text-[18px]">check</span>}
-            </div>
-            <input type="checkbox" checked={formData.cleaning_done} onChange={e => setVal('cleaning_done', e.target.checked)} className="hidden" />
-            <span className="font-bold text-sm dark:text-white">Xác nhận vệ sinh cơ sở đã hoàn tất (Sạch sẽ)</span>
-          </label>
-        </div>
-
-      </form>
-
-        <div className="sticky bottom-0 z-20 shadow-[0_-4px_15px_-3px_rgba(0,0,0,0.1)] border-t border-outline-variant dark:border-gray-800 bg-surface-container-low dark:bg-[#1a1a1a] flex flex-col items-end gap-3 shrink-0 rounded-none md:rounded-b-2xl px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          {!isFormValid && ((formData.manual_unauth > 0 && (!formData.manual_unauth_note || !formData.manual_unauth_note.trim())) || (formData.manual_auth > 0 && (!formData.manual_auth_note || !formData.manual_auth_note.trim()))) && !isSubmitted && (
-            <div className="w-full text-right text-xs text-error font-medium">
-              Bạn đã nhập nhân sự nghỉ, hệ thống bắt buộc phải ghi chú phương án/lý do cho nhân sự tương ứng.
-            </div>
-          )}
-          {!isFormValid && ['eq_camera', 'eq_maytinh', 'eq_den', 'eq_maylanh'].some(field => formData[field] === 'su_co' && (!formData[field + '_note'] || !formData[field + '_note'].trim())) && !isSubmitted && (
-            <div className="w-full text-right text-xs text-error font-medium">
-              Vui lòng nhập mô tả sự cố cho thiết bị đã chọn.
-            </div>
-          )}
-          {isSubmitted ? (
-            <div className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-success bg-success/10 border border-success/20 w-full justify-center">
-              <span className="material-symbols-outlined">check_circle</span>
-              Ca làm việc này đã hoàn tất báo cáo lúc {submittedTime}
-            </div>
-          ) : (
-            <button type="submit" onClick={handleSubmit} disabled={loading || !isFormValid} className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-md shadow-primary/20 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-              {loading ? <span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span> : <span className="material-symbols-outlined text-[18px]">{checkins.some(c => String(c.org_unit) === String(user.facility_id) && c.date === today && c.shift === selectedShift) ? 'update' : 'how_to_reg'}</span>}
-              {checkins.some(c => String(c.org_unit) === String(user.facility_id) && c.date === today && c.shift === selectedShift) ? 'Cập nhật thông tin' : 'Xác nhận Check-in'}
-            </button>
-          )}
-        </div>
-      </div>
+      </section>
 
       </div>
       )}
 
       {activeTab === 'history' && (
-        <div className="bg-white dark:bg-[#1e1e1e] w-full rounded-2xl shadow-sm border border-outline-variant dark:border-gray-800 flex flex-col animate-fade-in">
-          <div className="p-6 border-b border-outline-variant dark:border-gray-800 bg-gradient-to-r from-primary/10 to-transparent flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-[#1e1e1e] w-full rounded-xl border border-outline-variant dark:border-gray-800 flex flex-col animate-fade-in">
+          <div className="px-4 sm:px-6 py-4 border-b border-outline-variant dark:border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold text-on-surface dark:text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-2xl">history</span>
-                Lịch Sử Báo Cáo các Ca làm việc
-              </h2>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Cơ sở: <span className="font-bold text-primary dark:text-blue-400">{user?.facility_id}</span></p>
+              <h2 className="text-base font-semibold text-on-surface dark:text-white">Lịch sử báo cáo đầu ca</h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">{facilityName || 'Cơ sở của bạn'}</p>
             </div>
             
             <div className="flex flex-col sm:flex-row items-center gap-3">
@@ -1138,14 +1100,11 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
       )}
 
       {activeTab === 'log_history' && (
-        <div className="bg-white dark:bg-[#1e1e1e] w-full rounded-2xl shadow-sm border border-outline-variant dark:border-gray-800 flex flex-col animate-fade-in">
-          <div className="p-6 border-b border-outline-variant dark:border-gray-800 bg-gradient-to-r from-secondary/10 to-transparent flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-[#1e1e1e] w-full rounded-xl border border-outline-variant dark:border-gray-800 flex flex-col animate-fade-in">
+          <div className="px-4 sm:px-6 py-4 border-b border-outline-variant dark:border-gray-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold text-on-surface dark:text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary text-2xl">history_edu</span>
-                Lịch Sử Nhật Ký Vận Hành
-              </h2>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Cơ sở: <span className="font-bold text-secondary dark:text-purple-400">{user?.facility_id}</span></p>
+              <h2 className="text-base font-semibold text-on-surface dark:text-white">Lịch sử nhật ký vận hành</h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">{facilityName || 'Cơ sở của bạn'}</p>
             </div>
             
             <div className="flex flex-col sm:flex-row items-center gap-3">
@@ -1156,7 +1115,7 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
                   placeholder="Tìm từ khóa..." 
                   value={logFilterSearch}
                   onChange={e => setLogFilterSearch(e.target.value)}
-                  className="pl-9 pr-4 py-2 bg-surface-container-low dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-secondary outline-none dark:text-white"
+                  className="pl-9 pr-4 py-2 bg-surface-container-low dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none dark:text-white"
                 />
               </div>
               
@@ -1165,7 +1124,7 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
                   type="date" 
                   value={logFilterDate}
                   onChange={e => setLogFilterDate(e.target.value)}
-                  className="px-4 py-2 bg-surface-container-low dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-secondary outline-none dark:text-white cursor-pointer"
+                  className="px-4 py-2 bg-surface-container-low dark:bg-[#252525] border border-outline-variant dark:border-gray-700 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none dark:text-white cursor-pointer"
                 />
               </div>
               
@@ -1174,7 +1133,7 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
                   type="checkbox" 
                   checked={logFilterHasImage}
                   onChange={e => setLogFilterHasImage(e.target.checked)}
-                  className="rounded text-secondary focus:ring-secondary"
+                  className="rounded text-primary focus:ring-primary"
                 />
                 <span className="text-sm font-medium dark:text-white flex items-center gap-1"><span className="material-symbols-outlined text-[16px]">image</span> Có ảnh</span>
               </label>
@@ -1209,9 +1168,9 @@ export default function DailyCheckin({ onCheckinSuccess, showToast, supervisorFa
                   <div className="flex-1 flex flex-col gap-4 relative w-full border-l-2 border-gray-100 dark:border-gray-800 ml-3 pl-6">
                     {filteredLogs.map((log) => (
                       <div key={log.id} className="relative">
-                        <div className="absolute -left-[33px] top-1 w-4 h-4 rounded-full bg-secondary flex items-center justify-center shadow-[0_0_0_4px_rgba(255,255,255,1)] dark:shadow-[0_0_0_4px_#1e1e1e]"></div>
+                        <div className="absolute -left-[33px] top-1 w-4 h-4 rounded-full bg-primary flex items-center justify-center shadow-[0_0_0_4px_rgba(255,255,255,1)] dark:shadow-[0_0_0_4px_#1e1e1e]"></div>
                         <div className="flex flex-col gap-2 w-full">
-                          <span className="text-xs font-bold text-secondary">{log.timestamp}</span>
+                          <span className="text-xs font-bold text-primary">{log.timestamp}</span>
                           <div className="bg-gray-50 dark:bg-[#252525] p-4 rounded-xl border border-gray-100 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 break-words hover:shadow-md transition-shadow">
                             <p className="whitespace-pre-line">{log.content}</p>
                             {log.image && (
