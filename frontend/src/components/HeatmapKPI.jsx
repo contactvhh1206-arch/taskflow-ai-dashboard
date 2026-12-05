@@ -1,17 +1,20 @@
 import React from 'react';
 import { fetchFacilityPauses } from '../services/dataService.js';
 import { makePauseChecker } from '../utils/facilityPauses.js';
+import { kpiFor, kpiSourceText, loadMonthKpis } from '../utils/kpi.js';
 
 // "DUBAI PAK" → "PAK", khớp mã cơ sở ở backend
 const facilityCode = (name) => String(name || '').normalize('NFC').trim().toUpperCase().replace(/^DUBAI\s*/, '');
 
-export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshToggle }) {
+// facility: mã cơ sở đang lọc (null = mọi cơ sở), dùng chung bộ lọc cơ sở trên đầu trang
+export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshToggle, facility = null }) {
        const [dailyData, setDailyData] = React.useState({});
        const [weeklyData, setWeeklyData] = React.useState([]);
        const [expandedWeeks, setExpandedWeeks] = React.useState({ 1: true, 2: true, 3: true, 4: true, 5: true });
        const [loading, setLoading] = React.useState(true);
        const [kpiTrigger, setKpiTrigger] = React.useState(0);
        const [pauses, setPauses] = React.useState([]);
+       const [kpiInfo, setKpiInfo] = React.useState(null);
 
        // Vai trò không xem được tài chính sẽ bị chặn: khi đó coi như không có cơ sở nào nghỉ
        React.useEffect(() => {
@@ -25,6 +28,13 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
           return () => window.removeEventListener('taskflow_kpis_updated', handler);
        }, []);
        
+       // KPI của đúng tháng đang xem, lấy từ server
+       React.useEffect(() => {
+          let alive = true;
+          loadMonthKpis(selectedMonth).then(k => { if (alive) setKpiInfo(k); }).catch(() => { if (alive) setKpiInfo(null); });
+          return () => { alive = false; };
+       }, [selectedMonth, refreshToggle, kpiTrigger]);
+
        const [yearStr, monthStr] = selectedMonth.split('-');
        const formattedMonthStr = `${monthStr}/${yearStr}`;
 
@@ -102,40 +112,17 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
           loadData();
        }, [facilityList, selectedMonth, refreshToggle, user, yearStr, monthStr]);
 
-       let kpiStr = localStorage.getItem('taskflow_facility_kpis');
-       let savedKpis = {};
-       if (kpiStr) {
-          let depth = 0;
-          let parsed = kpiStr;
-          while (typeof parsed === 'string' && depth < 5) {
-             try {
-                parsed = JSON.parse(parsed);
-                depth++;
-             } catch(e) {
-                break;
-             }
-          }
-          if (typeof parsed === 'object' && parsed !== null) {
-             savedKpis = parsed;
-          }
-       }
-
-       const getTarget = (facName, isWeekend) => {
-          const normalize = (s) => (s || '').replace(/\s+/g, '').toLowerCase();
-          const facilityKpi = Object.values(savedKpis).find(k => normalize(k.name) === normalize(facName));
-          
-          if (facilityKpi) {
-             return isWeekend ? Number(facilityKpi.weekend_target || 8000000) : Number(facilityKpi.weekday_target || 5000000);
-          }
-          return isWeekend ? 8000000 : 5000000;
-       };
+       // 0 = cơ sở chưa đặt KPI tháng này: không tô xanh/đỏ
+       const getTarget = (facName, isWeekend) => kpiFor(kpiInfo?.byCode, facilityCode(facName), isWeekend);
 
        const defaultFacs = facilityList.length > 0 ? facilityList : Array.from({length: 6}, (_, i) => ({id: `f${i+1}`, name: `Cơ sở ${i+1}`}));
        const isAllowedAll = ['SUPER_ADMIN', 'VICE_PRESIDENT', 'ADMIN', 'FINANCE_DEPT', 'DEPARTMENT_HEAD'].includes(user.role);
        const allowedFacs = Array.isArray(user.facility_id) ? user.facility_id : [user.facility_id];
        const hasAll = allowedFacs.includes('ALL');
 
-       const visibleFacs = defaultFacs.filter(f => isAllowedAll || hasAll || allowedFacs.includes(f.id) || allowedFacs.includes(f.name));
+       const visibleFacs = defaultFacs
+          .filter(f => isAllowedAll || hasAll || allowedFacs.includes(f.id) || allowedFacs.includes(f.name))
+          .filter(f => !facility || facilityCode(f.name) === facility);
 
        if (loading) {
          return (
@@ -148,14 +135,18 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
        return (
           <div className="bg-white dark:bg-[#1e1e1e] p-4 md:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm shrink-0 mt-2 flex flex-col w-full">
              <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                <div className="min-w-0">
                 <h3 className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2 shrink-0 text-base md:text-lg">
                   <span className="material-symbols-outlined text-teal-600">grid_on</span>
                   Đạt KPI từng ngày, tháng {formattedMonthStr}
                 </h3>
+                {kpiInfo !== null && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{kpiSourceText(kpiInfo)}</p>}
+                </div>
                 <div className="flex flex-wrap gap-3 text-xs font-medium">
                   <span className="flex items-center gap-1"><span className="w-3 h-3 bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-800 inline-block rounded"></span> Đạt KPI</span>
                   <span className="flex items-center gap-1"><span className="w-3 h-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 inline-block rounded"></span> Dưới KPI</span>
                   <span className="flex items-center gap-1"><span className="w-3 h-3 bg-gray-50 dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-700 inline-block rounded"></span> Chưa có</span>
+                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-white dark:bg-[#1e1e1e] border border-gray-300 dark:border-gray-600 inline-block rounded"></span> Có số, chưa đặt KPI</span>
                   {pauses.length > 0 && <span className="flex items-center gap-1"><span className="w-3 h-3 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 inline-block rounded"></span> Tạm dừng</span>}
                 </div>
              </div>
@@ -204,13 +195,15 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
                                   {visibleFacs.map(fac => {
                                      const rev = Number(dailyData[d][fac.name] || 0);
                                      const target = getTarget(fac.name, isWeekend);
-                                     const isMet = rev >= target;
+                                     const hasTarget = target > 0;
+                                     const isMet = hasTarget && rev >= target;
                                      const hasData = rev > 0;
                                      const pausedDay = !hasData && isPaused(facilityCode(fac.name), `${yearStr}-${monthStr}-${String(d).padStart(2, '0')}`);
                                      
                                      let bgColorClass = 'bg-white dark:bg-[#1e1e1e] text-gray-400';
                                      if (pausedDay) bgColorClass = 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300';
-                                     if (hasData) {
+                                     if (hasData && !hasTarget) bgColorClass = 'bg-white dark:bg-[#1e1e1e] text-gray-800 dark:text-gray-200';
+                                     else if (hasData) {
                                         bgColorClass = isMet ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 font-bold' : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400';
                                      }
 
@@ -221,11 +214,11 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
                                              {hasData && (
                                                 <div className="absolute bottom-full mb-2 bg-gray-900 text-white text-[11px] px-3 py-2 rounded opacity-0 group-hover:opacity-100 transition-opacity z-40 whitespace-nowrap pointer-events-none shadow-lg">
                                                    <strong>{fac.name} - Ngày {d}</strong><br/>
-                                                   Chỉ tiêu: {new Intl.NumberFormat('vi-VN').format(target)}<br/>
+                                                   Chỉ tiêu: {hasTarget ? new Intl.NumberFormat('vi-VN').format(target) : 'chưa đặt'}<br/>
                                                    Thực tế: {new Intl.NumberFormat('vi-VN').format(rev)}<br/>
-                                                   <span className={isMet ? 'text-green-400' : 'text-red-400'}>
+                                                   {hasTarget && <span className={isMet ? 'text-green-400' : 'text-red-400'}>
                                                      {isMet ? '✅ Vượt chỉ tiêu' : `🔴 Chưa đạt (${new Intl.NumberFormat('vi-VN').format(rev)} < ${new Intl.NumberFormat('vi-VN').format(target)})`}
-                                                   </span>
+                                                   </span>}
                                                 </div>
                                              )}
                                           </div>

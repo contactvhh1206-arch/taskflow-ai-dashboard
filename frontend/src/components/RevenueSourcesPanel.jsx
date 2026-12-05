@@ -6,9 +6,9 @@ const fmt = (v) => (v === null || v === undefined ? '—' : new Intl.NumberForma
 const fmtPct = (v, signed = false) => (v === null || v === undefined ? '—' : `${signed && v > 0 ? '+' : ''}${String(v).replace('.', ',')}%`);
 const monthLabel = (m) => `T${m.slice(5, 7)}/${m.slice(0, 4)}`;
 
-export default function RevenueSourcesPanel({ selectedMonth, refreshToggle }) {
+// facility: mã cơ sở đang lọc (null = toàn chuỗi), dùng chung bộ lọc cơ sở trên đầu trang
+export default function RevenueSourcesPanel({ selectedMonth, refreshToggle, facility: selected = null }) {
   const [state, setState] = React.useState({ loading: true, error: '', data: null });
-  const [facility, setFacility] = React.useState('ALL');
   const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
@@ -50,7 +50,8 @@ export default function RevenueSourcesPanel({ selectedMonth, refreshToggle }) {
     );
   }
 
-  const scope = facility !== 'ALL' && data.byFacility[facility] ? data.byFacility[facility] : data.chain;
+  const facility = selected && data.byFacility[selected] ? selected : 'ALL';
+  const scope = facility !== 'ALL' ? data.byFacility[facility] : data.chain;
   const maxShare = Math.max(1, ...scope.groups.map(g => g.sharePct));
 
   return (
@@ -58,19 +59,7 @@ export default function RevenueSourcesPanel({ selectedMonth, refreshToggle }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           {heading}
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Tách từ cột Code và KM của file tổng. Tổng: {fmt(scope.totalRevenue)}.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="source-facility" className="text-sm font-bold text-gray-700 dark:text-gray-300">Cơ sở</label>
-          <select
-            id="source-facility"
-            value={facility}
-            onChange={e => setFacility(e.target.value)}
-            className="bg-gray-50 dark:bg-[#252525] border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-sm dark:text-white outline-none focus:border-teal-500"
-          >
-            <option value="ALL">Toàn chuỗi</option>
-            {data.facilities.map(f => <option key={f} value={f}>{f}</option>)}
-          </select>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{facility !== 'ALL' ? `Cơ sở ${facility}. ` : selected ? `${selected} chưa có số nguồn khách tháng này, đang hiện toàn chuỗi. ` : ''}Tách từ cột Code và KM của file tổng. Tổng: {fmt(scope.totalRevenue)}.</p>
         </div>
       </div>
 

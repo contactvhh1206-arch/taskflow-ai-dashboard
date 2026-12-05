@@ -244,3 +244,7 @@ export const fetchFacilityPauses = async () => axiosClient.get('/api/finance/pau
 export const createFacilityPause = async (pause) => axiosClient.post('/api/finance/pauses', pause);
 export const updateFacilityPause = async (id, pause) => axiosClient.put(`/api/finance/pauses/${id}`, pause);
 export const deleteFacilityPause = async (id) => axiosClient.delete(`/api/finance/pauses/${id}`);
+
+// KPI ngày theo cơ sở, lưu theo tháng dạng "12/2026"
+export const fetchKpiMonths = async () => axiosClient.get('/api/kpi/months');
+export const fetchKpiForMonth = async (applyMonth) => axiosClient.get('/api/kpi', { params: { month: applyMonth } });
