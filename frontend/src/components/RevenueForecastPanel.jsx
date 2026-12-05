@@ -142,10 +142,13 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
       <p className="text-xs text-gray-600 dark:text-gray-400">{methodNote(m)}{m.hasTet ? ' Tháng có Tết nên khoảng dao động rộng hơn, mức giảm Tết chưa được kiểm chứng nhiều.' : ''}</p>
 
       {m.why && (
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
-          <h4 className="text-base font-bold text-gray-900 dark:text-white mb-3">Vì sao {monthLabel(m.month)} ra {fmt(c.forecast)}</h4>
-          <ForecastWhy why={m.why} />
-        </div>
+        <details key={m.month} className="group rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+          <summary className="cursor-pointer list-none flex items-center gap-1 text-sm font-bold text-teal-700 dark:text-teal-400 min-h-[28px]">
+            <span className="material-symbols-outlined text-[20px] group-open:rotate-180" aria-hidden="true">expand_more</span>
+            Vì sao {monthLabel(m.month)} ra {fmt(c.forecast)}
+          </summary>
+          <div className="mt-3"><ForecastWhy why={m.why} /></div>
+        </details>
       )}
 
       {data.warnings.length > 0 && (
@@ -173,7 +176,27 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
         </p>
       )}
 
-      <div className="overflow-x-auto">
+      <ul className="md:hidden divide-y divide-gray-100 dark:divide-gray-800 border-y border-gray-100 dark:border-gray-800" aria-label={`Dự đoán doanh thu từng cơ sở ${monthLabel(m.month)}`}>
+        {m.facilities.map(r => (
+          <li key={r.facility} className="py-3 text-sm text-gray-800 dark:text-gray-200 tabular-nums">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-bold text-gray-900 dark:text-white">
+                {r.facility}
+                {r.pausedDays > 0 && <span className="ml-2 align-middle rounded bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-bold text-gray-600 dark:text-gray-300">Nghỉ {r.pausedDays} ngày</span>}
+              </p>
+              <span className="inline-flex items-center gap-2"><TrendBadge trend={r.trend} />{r.trend && fmtPct(r.yoyPct)}</span>
+            </div>
+            <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
+              <dt className="text-gray-500 dark:text-gray-400">Dự đoán</dt><dd className="text-right font-bold text-sm">{fmt(r.forecast)}</dd>
+              <dt className="text-gray-500 dark:text-gray-400">Đã có</dt><dd className="text-right">{r.daysWithData ? `${fmt(r.done)} (${r.daysWithData} ngày)` : '—'}</dd>
+              <dt className="text-gray-500 dark:text-gray-400">Năm trước</dt><dd className="text-right">{fmt(r.lastYear)}</dd>
+              {r.needPerDay !== null && r.needPerDay !== undefined && <><dt className="text-gray-500 dark:text-gray-400">Cần mỗi ngày</dt><dd className="text-right">{fmt(r.needPerDay)}{r.shortTicketsPerDay > 0 ? `, thiếu ${Math.ceil(r.shortTicketsPerDay)} vé` : ''}</dd></>}
+            </dl>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-sm min-w-[720px]">
           <caption className="sr-only">Dự đoán doanh thu từng cơ sở {monthLabel(m.month)}</caption>
           <thead>

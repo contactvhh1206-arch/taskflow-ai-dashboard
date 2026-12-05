@@ -389,7 +389,15 @@ function buildMonthConclusion({ month, today, rows, sources = [], expenses = nul
         && active.every(c => coveredOf[c] === monthEnd && byFacility[c][lastDateOf[c]].fromFile);
     const status = filed ? 'final' : 'provisional';
     const lagging = active.filter(c => coveredOf[c] < newestLast);
-    if (status === 'provisional' && lastDay < MIN_DAYS) return { ...base, status: 'too_early', lastDay, lagging };
+    if (status === 'provisional' && lastDay < MIN_DAYS) {
+        // Chưa đủ ngày để kết luận, nhưng vẫn trả số tạm tính để đầu trang có câu trả lời
+        const early = active.map(c => period(byFacility[c], month, lastDay));
+        return {
+            ...base, status: 'too_early', lastDay, lagging,
+            revenue: lastDay > 0 ? sum(early.map(p => p.revenue)) : null,
+            vsPrevious: lastDay > 0 ? compareWith(byFacility, month, previous, lastDay, flatBandPct) : null,
+        };
+    }
 
     const chain = chainByDate(byFacility);
     const missing = active.map(code => {

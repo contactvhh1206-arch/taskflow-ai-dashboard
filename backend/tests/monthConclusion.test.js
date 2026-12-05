@@ -159,3 +159,17 @@ test('nguồn khách so tháng trước theo TB/ngày, bỏ nhóm tháng trướ
     const r2 = compareSourcesWithPrevious([row('2026-04', '', 'commission', 50), row('2026-03', '', 'commission', 10)], days2, { month: '2026-04', previous: '2026-03' });
     assert.deepStrictEqual(r2, []);
 });
+
+test('quá sớm vẫn trả số tạm tính và so với cùng kỳ tháng trước', () => {
+    const rows = [
+        ...dailyRows('41', '2026-10-01', '2026-10-31', 100),
+        ...dailyRows('PQ', '2026-10-01', '2026-10-31', 50),
+        ...dailyRows('41', '2026-11-01', '2026-11-04', 110),
+        ...dailyRows('PQ', '2026-11-01', '2026-11-04', 40),
+    ];
+    const c = build('2026-11', '2026-11-04', rows);
+    assert.strictEqual(c.status, 'too_early');
+    close(c.revenue, 600);
+    close(c.vsPrevious.changePct, 0);
+    assert.deepStrictEqual(c.vsPrevious.facilities.map(f => [f.facility, f.changePct]), [['41', 10], ['PQ', -20]]);
+});

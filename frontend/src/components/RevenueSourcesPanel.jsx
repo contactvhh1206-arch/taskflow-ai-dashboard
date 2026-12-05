@@ -75,16 +75,16 @@ export default function RevenueSourcesPanel({ selectedMonth, refreshToggle }) {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm min-w-[720px]">
+        <table className="w-full text-sm sm:min-w-[720px]">
           <caption className="sr-only">Doanh thu theo nguồn khách {monthLabel(data.month)}</caption>
           <thead>
             <tr className="text-left text-xs text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
               <th scope="col" className="py-2 pr-3 font-bold">Nguồn</th>
               <th scope="col" className="py-2 pr-3 font-bold text-right">Doanh thu</th>
-              <th scope="col" className="py-2 pr-3 font-bold w-1/4">Tỷ trọng</th>
-              <th scope="col" className="py-2 pr-3 font-bold text-right">Số vé</th>
-              <th scope="col" className="py-2 pr-3 font-bold text-right">Thu TB/vé</th>
-              <th scope="col" className="py-2 font-bold text-right">TB/ngày so năm trước</th>
+              <th scope="col" className="py-2 pr-3 font-bold sm:w-1/4">Tỷ trọng</th>
+              <th scope="col" className="hidden sm:table-cell py-2 pr-3 font-bold text-right">Số vé</th>
+              <th scope="col" className="hidden sm:table-cell py-2 pr-3 font-bold text-right">Thu TB/vé</th>
+              <th scope="col" className="py-2 font-bold text-right"><span className="sm:hidden">So năm trước</span><span className="hidden sm:inline">TB/ngày so năm trước</span></th>
             </tr>
           </thead>
           <tbody>
@@ -103,8 +103,8 @@ export default function RevenueSourcesPanel({ selectedMonth, refreshToggle }) {
                     <span className="w-12 text-right text-xs">{fmtPct(g.sharePct)}</span>
                   </div>
                 </td>
-                <td className="py-2 pr-3 text-right">{fmt(g.tickets)}</td>
-                <td className="py-2 pr-3 text-right">{fmt(g.avgTicket)}</td>
+                <td className="hidden sm:table-cell py-2 pr-3 text-right">{fmt(g.tickets)}</td>
+                <td className="hidden sm:table-cell py-2 pr-3 text-right">{fmt(g.avgTicket)}</td>
                 <td className="py-2 text-right">{fmtPct(g.yoyPct, true)}</td>
               </tr>
             ))}
