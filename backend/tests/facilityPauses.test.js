@@ -133,3 +133,15 @@ test('kết luận: cơ sở nghỉ xong mở lại mà chưa nhập số thì v
     assert.strictEqual(c.lastDay, 6);
     assert.deepStrictEqual(c.lagging, ['PAK']);
 });
+
+test('giải thích: cơ sở mới 3 ngày số mà nghỉ hết phần còn lại không bị ghi là "đã có từ 5 ngày số"', () => {
+    const rows = [
+        ...history,
+        ...['41', 'ACE', 'PA'].flatMap(c => dailyRows(c, '2026-12-01', '2026-12-04', 100)),
+        ...dailyRows('PAK', '2026-12-01', '2026-12-03', 100),
+    ];
+    const f = buildRevenueForecast(rows, { today: '2026-12-05', pauses: PAK_PAUSE });
+    const why = formatExplain(f.current.why).join('\n');
+    assert.match(why, /PAK nghỉ hết các ngày còn lại, dựa vào số thật/);
+    assert.doesNotMatch(why, /PAK đã có từ 5 ngày số/);
+});

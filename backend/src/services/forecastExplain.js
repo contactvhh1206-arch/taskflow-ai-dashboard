@@ -136,7 +136,13 @@ function explainForecast(m) {
     const paused = m.paused || [];
     if (paused.length) steps.push(`Tạm dừng: ${paused.map(pauseLabel).join('; ')}. Ngày nghỉ tính 0 đồng, không phải thiếu số.`);
     if (actualRows.length) {
-        if (mixed) steps.push(`${names(actualRows)} đã có từ 5 ngày số, dựa vào số thật:`);
+        if (mixed) {
+            // Cơ sở chưa tới 5 ngày số nhưng các ngày còn lại đều nghỉ: cũng dùng số thật
+            const restPaused = actualRows.filter(r => (r.daysWithData || 0) < 5 && r.remainingDays === 0);
+            const enough = actualRows.filter(r => !restPaused.includes(r));
+            const why = [enough.length ? `${names(enough)} đã có từ 5 ngày số` : '', restPaused.length ? `${names(restPaused)} nghỉ hết các ngày còn lại` : ''].filter(Boolean).join('; ');
+            steps.push(`${why}, dựa vào số thật:`);
+        }
         steps.push(...actualSteps(actualRows));
     }
     if (seasonalRows.length) {
