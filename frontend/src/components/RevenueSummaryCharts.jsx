@@ -68,7 +68,7 @@ function DailyChart({ days, lastDay }) {
   return (
     <div>
       <div className="flex gap-2">
-        <div className="relative w-14 shrink-0 h-48 text-[10px] text-gray-500 dark:text-gray-400 text-right">
+        <div className="relative w-14 shrink-0 h-48 text-[11px] text-gray-500 dark:text-gray-400 text-right">
           {ticks.map((t, i) => (
             <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: `${(i / (ticks.length - 1)) * 100}%` }}>{fmt(t)}</span>
           ))}
@@ -110,7 +110,7 @@ function DailyChart({ days, lastDay }) {
       </div>
       <div className="flex gap-2 mt-1">
         <div className="w-14 shrink-0"></div>
-        <div className="flex-1 min-w-0 flex gap-[2px] text-[10px] text-gray-500 dark:text-gray-400">
+        <div className="flex-1 min-w-0 flex gap-[2px] text-[11px] text-gray-500 dark:text-gray-400">
           {days.map(d => (
             <div key={d.day} className="flex-1 min-w-0 text-center">{d.day === 1 || d.day % 5 === 0 ? d.day : ''}</div>
           ))}

@@ -5,12 +5,33 @@ import { kpiFor, kpiSourceText, loadMonthKpis } from '../utils/kpi.js';
 
 // "DUBAI PAK" → "PAK", khớp mã cơ sở ở backend
 const facilityCode = (name) => String(name || '').normalize('NFC').trim().toUpperCase().replace(/^DUBAI\s*/, '');
+const fmt = (n) => new Intl.NumberFormat('vi-VN').format(n);
+const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+// Hôm nay là ngày mấy của tháng đang xem: tháng đã qua = cả tháng, tháng chưa tới = 0
+const elapsedDays = (yearStr, monthStr, daysInMonth) => {
+  const now = new Date();
+  const cur = now.getFullYear() * 100 + now.getMonth() + 1;
+  const sel = Number(yearStr) * 100 + Number(monthStr);
+  if (sel < cur) return daysInMonth;
+  if (sel > cur) return 0;
+  return now.getDate();
+};
+
+// Trạng thái một ô: đủ chữ để không phải dựa vào màu
+const STATE = {
+  met: { cls: 'bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-300 font-bold', label: 'Đạt' },
+  below: { cls: 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-300', label: 'Dưới KPI' },
+  noKpi: { cls: 'bg-white dark:bg-[#1e1e1e] text-gray-900 dark:text-gray-100', label: 'Chưa đặt KPI' },
+  paused: { cls: 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200', label: 'Nghỉ' },
+  empty: { cls: 'bg-white dark:bg-[#1e1e1e] text-gray-500 dark:text-gray-400', label: 'Chưa có số' },
+};
 
 // facility: mã cơ sở đang lọc (null = mọi cơ sở), dùng chung bộ lọc cơ sở trên đầu trang
 export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshToggle, facility = null }) {
        const [dailyData, setDailyData] = React.useState({});
        const [weeklyData, setWeeklyData] = React.useState([]);
-       const [expandedWeeks, setExpandedWeeks] = React.useState({ 1: true, 2: true, 3: true, 4: true, 5: true });
+       const [expandedWeeks, setExpandedWeeks] = React.useState({});
        const [loading, setLoading] = React.useState(true);
        const [kpiTrigger, setKpiTrigger] = React.useState(0);
        const [pauses, setPauses] = React.useState([]);
@@ -23,6 +44,7 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
           fetchFacilityPauses().then(r => setPauses(r?.data || [])).catch(() => setPauses([]));
        }, [refreshToggle]);
        const isPaused = React.useMemo(() => makePauseChecker(pauses), [pauses]);
+       React.useEffect(() => { setExpandedWeeks({}); }, [selectedMonth]);
        
        React.useEffect(() => {
           const handler = () => setKpiTrigger(prev => prev + 1);
@@ -146,96 +168,138 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
          );
        }
 
+       const daysInMonth = new Date(Number(yearStr), Number(monthStr), 0).getDate();
+       const elapsed = elapsedDays(yearStr, monthStr, daysInMonth);
+       // Mặc định chỉ mở tuần đang chạy của tháng hiện tại (tháng đã qua thì gập hết); bấm dòng tuần để mở/gập
+       const now = new Date();
+       const isCurrentMonth = Number(yearStr) === now.getFullYear() && Number(monthStr) === now.getMonth() + 1;
+       const isOpen = (week) => expandedWeeks[week.id] ?? (isCurrentMonth && elapsed >= week.start && elapsed <= week.end);
+       const toggle = (week) => setExpandedWeeks(prev => ({ ...prev, [week.id]: !isOpen(week) }));
+       const dateOf = (d) => `${yearStr}-${monthStr}-${String(d).padStart(2, '0')}`;
+
+       const cellOf = (fac, d) => {
+          const isWeekend = [5, 6].includes(new Date(Number(yearStr), Number(monthStr) - 1, d).getDay());
+          const rev = Number(dailyData[d]?.[fac.name] || 0);
+          const target = getTarget(fac.name, isWeekend);
+          if (rev > 0) {
+             if (!target) return { state: 'noKpi', rev, target };
+             return { state: rev >= target ? 'met' : 'below', rev, target, pct: Math.round((rev / target) * 100) };
+          }
+          return { state: isPaused(facilityCode(fac.name), dateOf(d)) ? 'paused' : 'empty', rev, target };
+       };
+       const cellText = (c) => (c.rev > 0 ? fmt(c.rev) : c.state === 'paused' ? 'Nghỉ' : '–');
+       const cellTitle = (fac, d, c) => [
+          `${facilityCode(fac.name)}, ngày ${d}/${monthStr}`,
+          c.rev > 0 ? `Thực tế ${fmt(c.rev)}` : STATE[c.state].label,
+          c.target ? `Chỉ tiêu ${fmt(c.target)}` : 'Chưa đặt chỉ tiêu',
+          c.pct !== undefined ? `${c.pct}% chỉ tiêu` : '',
+       ].filter(Boolean).join('. ');
+       const daysOf = (week) => Array.from({ length: week.end - week.start + 1 }, (_, i) => week.start + i).filter(d => d <= Math.max(elapsed, 0) || elapsed === 0);
+       const weekLabel = (week, index) => `Tuần ${index + 1} (${String(week.start).padStart(2, '0')}–${String(week.end).padStart(2, '0')})`;
+       const notYet = (week) => elapsed > 0 && week.start > elapsed;
+
        return (
           <div className="bg-white dark:bg-[#1e1e1e] p-4 md:p-6 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm shrink-0 mt-2 flex flex-col w-full">
-             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-3">
                 <div className="min-w-0">
-                <h3 className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2 shrink-0 text-base md:text-lg">
-                  <span className="material-symbols-outlined text-teal-600">grid_on</span>
-                  Đạt KPI từng ngày, tháng {formattedMonthStr}
-                </h3>
-                {kpiInfo !== null && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{kpiSourceText(kpiInfo)}</p>}
+                  <h3 className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-2 shrink-0 text-base md:text-lg">
+                    <span className="material-symbols-outlined text-teal-600" aria-hidden="true">grid_on</span>
+                    Đạt KPI từng ngày, tháng {formattedMonthStr}
+                  </h3>
+                  {kpiInfo !== null && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{kpiSourceText(kpiInfo)} Bấm vào một tuần để mở hoặc gập.</p>}
                 </div>
-                <div className="flex flex-wrap gap-3 text-xs font-medium">
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-800 inline-block rounded"></span> Đạt KPI</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 inline-block rounded"></span> Dưới KPI</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-gray-50 dark:bg-[#1a1a1a] border border-gray-200 dark:border-gray-700 inline-block rounded"></span> Chưa có</span>
-                  <span className="flex items-center gap-1"><span className="w-3 h-3 bg-white dark:bg-[#1e1e1e] border border-gray-300 dark:border-gray-600 inline-block rounded"></span> Có số, chưa đặt KPI</span>
-                  {pauses.length > 0 && <span className="flex items-center gap-1"><span className="w-3 h-3 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 inline-block rounded"></span> Tạm dừng</span>}
-                </div>
+                <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-gray-700 dark:text-gray-300" aria-label="Chú thích màu">
+                  {['met', 'below', 'noKpi', ...(pauses.length ? ['paused'] : []), 'empty'].map(k => (
+                    <li key={k} className="flex items-center gap-1">
+                      <span className={`w-3 h-3 inline-block rounded border border-gray-300 dark:border-gray-600 ${STATE[k].cls}`} aria-hidden="true"></span>
+                      {STATE[k].label}{k === 'empty' ? ' (–)' : ''}
+                    </li>
+                  ))}
+                </ul>
              </div>
-             
-             <div className="overflow-x-auto md:overflow-auto custom-scrollbar relative md:max-h-[500px] border border-gray-200 dark:border-gray-700 rounded-lg">
-                <table className="w-full text-xs md:text-sm text-center border-collapse min-w-full md:min-w-[800px]">
-                   <thead className="bg-gray-100 dark:bg-[#252525] sticky top-0 z-20 shadow-sm text-[10px] md:text-sm">
+
+             {/* Điện thoại: danh sách theo tuần, mỗi ngày một hàng ô cơ sở, ghi chữ trạng thái */}
+             <div className="md:hidden flex flex-col gap-2">
+                {weeklyData.map((week, index) => (
+                  <section key={week.id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                    <button onClick={() => toggle(week)} aria-expanded={isOpen(week)}
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 bg-gray-100 dark:bg-[#252525] text-left">
+                      <span className="text-sm font-bold text-gray-900 dark:text-white">{weekLabel(week, index)}</span>
+                      <span className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300 tabular-nums">
+                        {notYet(week) ? 'Chưa tới' : `Tổng ${fmt(visibleFacs.reduce((a, f) => a + (week.sums[f.name] || 0), 0))}`}
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{isOpen(week) ? 'expand_less' : 'expand_more'}</span>
+                      </span>
+                    </button>
+                    {isOpen(week) && (
+                      <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+                        {daysOf(week).map(d => {
+                          const dow = new Date(Number(yearStr), Number(monthStr) - 1, d).getDay();
+                          return (
+                            <li key={d} className="px-3 py-2">
+                              <p className={`text-xs mb-1 ${dow === 5 || dow === 6 ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-400'}`}>{d}/{monthStr} ({DOW[dow]})</p>
+                              <ul className="grid grid-cols-3 gap-1">
+                                {visibleFacs.map(fac => {
+                                  const c = cellOf(fac, d);
+                                  return (
+                                    <li key={fac.name} className={`rounded px-1.5 py-1 text-xs tabular-nums ${STATE[c.state].cls}`}>
+                                      <span className="block font-bold">{facilityCode(fac.name)}</span>
+                                      <span className="block">{cellText(c)}</span>
+                                      <span className="block text-[11px]">{c.pct !== undefined ? `${c.pct}% KPI` : c.state === 'paused' ? 'Tạm dừng' : STATE[c.state].label}</span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                ))}
+             </div>
+
+             {/* Máy tính: bảng, không giới hạn chiều cao để khỏi cuộn lồng trong trang */}
+             <div className="hidden md:block overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+                <table className="w-full text-sm text-center border-collapse min-w-[800px]">
+                   <caption className="sr-only">Doanh thu từng ngày so với KPI, tháng {formattedMonthStr}</caption>
+                   <thead className="bg-gray-100 dark:bg-[#252525]">
                      <tr>
-                       <th className="px-1 md:px-4 py-2 md:py-3 border border-gray-200 dark:border-gray-700 font-bold sticky left-0 bg-gray-100 dark:bg-[#252525] z-30 w-[45px] min-w-[45px] md:min-w-[120px]">
-                         Ngày
-                       </th>
+                       <th scope="col" className="px-4 py-2.5 border border-gray-200 dark:border-gray-700 font-bold text-left min-w-[150px]">Ngày</th>
                        {visibleFacs.map(fac => (
-                         <th key={fac.name} className="px-0.5 md:px-4 py-2 md:py-3 border border-gray-200 dark:border-gray-700 font-bold min-w-[40px] md:min-w-[120px]">
-                           {fac.name.replace('DUBAI ', '')}
-                         </th>
+                         <th key={fac.name} scope="col" className="px-4 py-2.5 border border-gray-200 dark:border-gray-700 font-bold min-w-[110px]">{facilityCode(fac.name)}</th>
                        ))}
                      </tr>
                    </thead>
                    <tbody>
                      {weeklyData.map((week, index) => (
                         <React.Fragment key={`week-${week.id}`}>
-                           <tr onClick={() => setExpandedWeeks(prev => ({...prev, [week.id]: !prev[week.id]}))} className="cursor-pointer bg-orange-500 hover:bg-orange-600 dark:bg-[#d95d1e] dark:hover:bg-[#c24f15] text-white transition-colors group select-none">
-                              <td className="px-1 md:px-4 py-1.5 md:py-3 border border-orange-600 dark:border-orange-800 font-bold sticky left-0 z-10 bg-orange-500 group-hover:bg-orange-600 dark:bg-[#d95d1e] dark:group-hover:bg-[#c24f15] whitespace-nowrap text-left transition-colors text-[10px] md:text-sm">
-                                 <div className="flex items-center justify-between">
-                                    <span>Tuần {index + 1} ({String(week.start).padStart(2,'0')}-{String(week.end).padStart(2,'0')})</span>
-                                    <span className="material-symbols-outlined text-[14px] md:text-[18px]">{expandedWeeks[week.id] ? 'expand_less' : 'expand_more'}</span>
-                                 </div>
-                              </td>
+                           <tr className="bg-gray-50 dark:bg-[#232323]">
+                              <th scope="row" className="p-0 border border-gray-200 dark:border-gray-700 text-left">
+                                 <button onClick={() => toggle(week)} aria-expanded={isOpen(week)}
+                                   className="w-full flex items-center justify-between gap-2 px-4 py-2.5 font-bold text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-[#2c2c2c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600">
+                                    <span>{weekLabel(week, index)}{notYet(week) ? <span className="ml-2 text-xs font-medium text-gray-500 dark:text-gray-400">chưa tới</span> : null}</span>
+                                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{isOpen(week) ? 'expand_less' : 'expand_more'}</span>
+                                 </button>
+                              </th>
                               {visibleFacs.map(fac => (
-                                 <td key={`week-sum-${fac.name}`} className="px-0.5 md:px-4 py-1.5 md:py-3 border border-orange-600 dark:border-orange-800 font-bold text-[10px] md:text-sm">
-                                     {week.sums[fac.name] > 0 ? new Intl.NumberFormat('vi-VN').format(week.sums[fac.name]) : '-'}
+                                 <td key={`week-sum-${fac.name}`} className="px-4 py-2.5 border border-gray-200 dark:border-gray-700 font-bold text-gray-900 dark:text-white tabular-nums">
+                                     {week.sums[fac.name] > 0 ? fmt(week.sums[fac.name]) : '–'}
                                  </td>
                               ))}
                            </tr>
-                           {expandedWeeks[week.id] && Array.from({length: week.end - week.start + 1}, (_, i) => week.start + i).map(d => {
-                              const dateObj = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, d);
-                              const dayOfWeek = dateObj.getDay(); 
-                              const isWeekend = dayOfWeek === 5 || dayOfWeek === 6; 
-                              const dayLabel = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][dayOfWeek];
-                              
+                           {isOpen(week) && daysOf(week).map(d => {
+                              const dow = new Date(Number(yearStr), Number(monthStr) - 1, d).getDay();
                               return (
                                 <tr key={d}>
-                                  <td className={`px-0.5 md:px-4 py-1.5 md:py-2 border border-gray-200 dark:border-gray-700 font-medium sticky left-0 z-10 whitespace-nowrap text-[10px] md:text-sm ${isWeekend ? 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400' : 'bg-gray-50 dark:bg-[#1a1a1a]'}`}>
-                                    {d}/{monthStr} ({dayLabel})
-                                  </td>
+                                  <th scope="row" className={`px-4 py-2 border border-gray-200 dark:border-gray-700 text-left whitespace-nowrap ${dow === 5 || dow === 6 ? 'font-bold text-gray-900 dark:text-white' : 'font-medium text-gray-600 dark:text-gray-400'}`}>
+                                    {d}/{monthStr} ({DOW[dow]})
+                                  </th>
                                   {visibleFacs.map(fac => {
-                                     const rev = Number(dailyData[d][fac.name] || 0);
-                                     const target = getTarget(fac.name, isWeekend);
-                                     const hasTarget = target > 0;
-                                     const isMet = hasTarget && rev >= target;
-                                     const hasData = rev > 0;
-                                     const pausedDay = !hasData && isPaused(facilityCode(fac.name), `${yearStr}-${monthStr}-${String(d).padStart(2, '0')}`);
-                                     
-                                     let bgColorClass = 'bg-white dark:bg-[#1e1e1e] text-gray-400';
-                                     if (pausedDay) bgColorClass = 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300';
-                                     if (hasData && !hasTarget) bgColorClass = 'bg-white dark:bg-[#1e1e1e] text-gray-800 dark:text-gray-200';
-                                     else if (hasData) {
-                                        bgColorClass = isMet ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 font-bold' : 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400';
-                                     }
-
+                                     const c = cellOf(fac, d);
                                      return (
-                                       <td key={fac.name} className={`px-0.5 md:px-4 py-1.5 md:py-2 border border-gray-200 dark:border-gray-700 transition-colors ${bgColorClass} text-[10px] md:text-sm`}>
-                                          <div className="flex flex-col items-center group relative cursor-pointer">
-                                             <span>{hasData ? new Intl.NumberFormat('vi-VN').format(rev) : pausedDay ? 'Nghỉ' : '-'}</span>
-                                             {hasData && (
-                                                <div className="absolute bottom-full mb-2 bg-gray-900 text-white text-[11px] px-3 py-2 rounded opacity-0 group-hover:opacity-100 transition-opacity z-40 whitespace-nowrap pointer-events-none shadow-lg">
-                                                   <strong>{fac.name} - Ngày {d}</strong><br/>
-                                                   Chỉ tiêu: {hasTarget ? new Intl.NumberFormat('vi-VN').format(target) : 'chưa đặt'}<br/>
-                                                   Thực tế: {new Intl.NumberFormat('vi-VN').format(rev)}<br/>
-                                                   {hasTarget && <span className={isMet ? 'text-green-400' : 'text-red-400'}>
-                                                     {isMet ? '✅ Vượt chỉ tiêu' : `🔴 Chưa đạt (${new Intl.NumberFormat('vi-VN').format(rev)} < ${new Intl.NumberFormat('vi-VN').format(target)})`}
-                                                   </span>}
-                                                </div>
-                                             )}
-                                          </div>
+                                       <td key={fac.name} title={cellTitle(fac, d, c)} className={`px-4 py-2 border border-gray-200 dark:border-gray-700 tabular-nums ${STATE[c.state].cls}`}>
+                                          {cellText(c)}
+                                          <span className="sr-only">, {c.pct !== undefined ? `${STATE[c.state].label}, ${c.pct}% chỉ tiêu` : STATE[c.state].label}</span>
                                        </td>
                                      );
                                   })}

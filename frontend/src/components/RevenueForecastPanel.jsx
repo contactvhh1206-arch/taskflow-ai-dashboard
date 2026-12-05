@@ -115,7 +115,7 @@ export default function RevenueForecastPanel({ user, refreshToggle, selectedMont
               key={key}
               onClick={() => setTab(key)}
               aria-pressed={tab === key}
-              className={`px-4 py-2 text-sm font-bold ${tab === key ? 'bg-teal-600 text-white' : 'bg-white dark:bg-[#252525] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2c2c2c]'}`}
+              className={`px-4 py-2 text-sm font-bold ${tab === key ? 'bg-teal-700 text-white' : 'bg-white dark:bg-[#252525] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#2c2c2c]'}`}
             >
               {monthLabel(month)}
             </button>
@@ -270,7 +270,7 @@ export default function RevenueForecastPanel({ user, refreshToggle, selectedMont
                 onChange={e => setBandInput(e.target.value)}
                 className="w-20 bg-gray-50 dark:bg-[#252525] border border-gray-200 dark:border-gray-700 rounded-lg px-2 py-1.5 text-sm dark:text-white outline-none focus:border-teal-500"
               />
-              <button onClick={saveBand} disabled={saving || Number(bandInput) === data.flatBandPct} className="px-3 py-1.5 rounded-lg text-sm font-bold bg-teal-600 hover:bg-teal-700 text-white disabled:opacity-50 disabled:cursor-not-allowed">
+              <button onClick={saveBand} disabled={saving || Number(bandInput) === data.flatBandPct} className="px-3 py-1.5 rounded-lg text-sm font-bold bg-teal-700 hover:bg-teal-800 text-white disabled:opacity-50 disabled:cursor-not-allowed">
                 {saving ? 'Đang lưu...' : 'Lưu'}
               </button>
             </div>
