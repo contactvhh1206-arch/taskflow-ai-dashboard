@@ -144,4 +144,6 @@ test('giải thích: cơ sở mới 3 ngày số mà nghỉ hết phần còn l�
     const why = formatExplain(f.current.why).join('\n');
     assert.match(why, /PAK nghỉ hết các ngày còn lại, dựa vào số thật/);
     assert.doesNotMatch(why, /PAK đã có từ 5 ngày số/);
+    assert.match(why, /Các ngày không có số của PAK đều là ngày nghỉ; không còn phần ước tính/);
+    assert.doesNotMatch(why, /Các cơ sở đã đủ số mọi ngày/);
 });
