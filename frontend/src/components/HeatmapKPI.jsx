@@ -183,7 +183,8 @@ export default function HeatmapKPI({ user, facilityList, selectedMonth, refreshT
           const target = getTarget(fac.name, isWeekend);
           if (rev > 0) {
              if (!target) return { state: 'noKpi', rev, target };
-             return { state: rev >= target ? 'met' : 'below', rev, target, pct: Math.round((rev / target) * 100) };
+             // Làm tròn xuống: 99,5% vẫn là chưa đạt, không được ghi 100%
+             return { state: rev >= target ? 'met' : 'below', rev, target, pct: Math.floor((rev / target) * 100) };
           }
           return { state: isPaused(facilityCode(fac.name), dateOf(d)) ? 'paused' : 'empty', rev, target };
        };
