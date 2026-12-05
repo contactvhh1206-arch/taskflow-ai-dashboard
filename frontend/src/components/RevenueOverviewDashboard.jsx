@@ -4,6 +4,7 @@ import RevenueSummaryCharts from './RevenueSummaryCharts';
 import MonthConclusionPanel from './MonthConclusionPanel';
 import RevenueForecastPanel from './RevenueForecastPanel';
 import RevenueSourcesPanel from './RevenueSourcesPanel';
+import { facilityCode } from '../utils/financeSummary.js';
 import AIBatchPreviewModal from './AIBatchPreviewModal';
 import FinanceImportModal from './FinanceImportModal';
 import { FINANCE_MONTH_KEY } from './FinanceReconciliation';
@@ -11,7 +12,7 @@ import { uploadFile } from '../utils/uploadFile.js';
 import { parseFinanceWorkbook } from '../utils/financeWorkbook.js';
 import { fetchFinanceConfig } from '../services/dataService.js';
 
-export default function RevenueOverviewDashboard({ user, facilityList }) {
+export default function RevenueOverviewDashboard({ user, facilityList, globalFacilityFilter = 'ALL', setGlobalFacilityFilter = () => {} }) {
       const [selectedMonth, setSelectedMonth] = React.useState(new Date().toISOString().substring(0, 7));
       const [data, setData] = React.useState([]);
       const [showHeatmap, setShowHeatmap] = React.useState(true);
@@ -319,6 +320,12 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
         loadData();
       }, [selectedMonth, facilityList, refreshToggle, user]);
 
+      // Một bộ lọc cơ sở cho cả trang: dùng chung ô "Tất cả cơ sở" trên đầu app
+      const facilityByCode = React.useMemo(() => Object.fromEntries((facilityList || []).map(f => [facilityCode(f.name), f.name])), [facilityList]);
+      const filterCode = facilityCode(globalFacilityFilter);
+      const facility = globalFacilityFilter && globalFacilityFilter !== 'ALL' && facilityByCode[filterCode] ? filterCode : null;
+      const setFacility = (code) => setGlobalFacilityFilter(code ? facilityByCode[code] : 'ALL');
+
       // Mục lục: trang dài, trên điện thoại nhảy thẳng tới phần cần xem
       const SECTIONS = [
          ['rev-conclusion', 'Kết luận'],
@@ -383,6 +390,12 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
                    </button>
                  </li>
                ))}
+               {facility && (
+                 <li className="shrink-0 flex items-center gap-2 pl-1 text-sm text-gray-700 dark:text-gray-300">
+                   Đang xem <b>{facility}</b>
+                   <button onClick={() => setFacility(null)} className="min-h-[36px] text-xs font-bold text-teal-700 dark:text-teal-400 underline">Xem cả chuỗi</button>
+                 </li>
+               )}
              </ul>
            </nav>
 
@@ -391,15 +404,15 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
            </div>
 
            <div id="rev-forecast" className="scroll-mt-16 shrink-0">
-             <RevenueForecastPanel user={user} refreshToggle={refreshToggle} />
+             <RevenueForecastPanel user={user} refreshToggle={refreshToggle} selectedMonth={selectedMonth} facility={facility} />
            </div>
 
            <div id="rev-charts" className="scroll-mt-16 shrink-0">
-             <RevenueSummaryCharts selectedMonth={selectedMonth} facilityList={data} refreshToggle={refreshToggle} />
+             <RevenueSummaryCharts selectedMonth={selectedMonth} facilityList={data} refreshToggle={refreshToggle} facility={facility} onFacilityChange={setFacility} />
            </div>
 
            <div id="rev-sources" className="scroll-mt-16 shrink-0">
-             <RevenueSourcesPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} />
+             <RevenueSourcesPanel selectedMonth={selectedMonth} refreshToggle={refreshToggle} facility={facility} />
            </div>
 
            <button
@@ -411,7 +424,7 @@ export default function RevenueOverviewDashboard({ user, facilityList }) {
              <span className="material-symbols-outlined text-[20px]">{showHeatmap ? 'expand_less' : 'expand_more'}</span>
              {showHeatmap ? 'Thu gọn KPI từng ngày' : 'Xem KPI từng ngày'}
            </button>
-           {showHeatmap && <HeatmapKPI user={user} facilityList={data} selectedMonth={selectedMonth} refreshToggle={refreshToggle} />}
+           {showHeatmap && <HeatmapKPI user={user} facilityList={data} selectedMonth={selectedMonth} refreshToggle={refreshToggle} facility={facility} />}
 
            {aiLoading && (
              <div className="fixed inset-0 z-[100] bg-white/80 dark:bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center">

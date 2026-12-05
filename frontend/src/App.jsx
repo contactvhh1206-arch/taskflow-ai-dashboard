@@ -1658,7 +1658,7 @@ function MainDashboard() {
               </ErrorBoundary>
             ) : activeTab === 'revenue-overview' && ['SUPER_ADMIN', 'FINANCE_DEPT', 'DEPARTMENT_HEAD', 'VICE_PRESIDENT'].includes(user.role) ? (
               <ErrorBoundary>
-                <RevenueOverviewDashboard user={user} facilityList={facilityList} />
+                <RevenueOverviewDashboard user={user} facilityList={facilityList} globalFacilityFilter={globalFacilityFilter} setGlobalFacilityFilter={setGlobalFacilityFilter} />
               </ErrorBoundary>
             ) : activeTab === 'kpi-settings' && ['SUPER_ADMIN', 'FINANCE_DEPT', 'VICE_PRESIDENT'].includes(user.role) ? (
               <ErrorBoundary>

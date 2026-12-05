@@ -2,29 +2,15 @@
 // Doanh thu lấy từ daily_financial_reports (có từ 05/2026, khớp Heatmap); chi phí, số vé, khuyến mãi
 // lấy từ dữ liệu file tổng nên chỉ có ở tháng đã nhập file.
 
+import { makePauseChecker } from './facilityPauses.js';
+import { kpiFor } from './kpi.js';
+
 const pad = (n) => String(n).padStart(2, '0');
 export const facilityCode = (name) => String(name || '').toUpperCase().replace(/^DUBAI\s*/, '').trim();
 
 export const previousMonth = (month) => {
   const [y, m] = month.split('-').map(Number);
   return m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`;
-};
-
-// Đọc KPI ngày theo cơ sở từ localStorage giống HeatmapKPI (chuỗi có thể bị JSON.stringify nhiều lớp)
-export const readFacilityKpis = () => {
-  let parsed = null;
-  try { parsed = localStorage.getItem('taskflow_facility_kpis'); } catch { return {}; }
-  let depth = 0;
-  while (typeof parsed === 'string' && depth < 5) {
-    try { parsed = JSON.parse(parsed); depth++; } catch { return {}; }
-  }
-  const out = {};
-  if (parsed && typeof parsed === 'object') {
-    for (const k of Object.values(parsed)) {
-      if (k && k.name) out[facilityCode(k.name)] = k;
-    }
-  }
-  return out;
 };
 
 const reportRows = (r) => {
@@ -49,7 +35,8 @@ const revenueByDay = (reports, month) => {
 
 const sumValues = (o, inScope) => Object.entries(o || {}).reduce((a, [k, v]) => (inScope(k) ? a + v : a), 0);
 
-export function buildRevenueSummary({ month, reports, finance, prevFinance, config, prevConfig, facilityList, kpis = {}, selectedFacility = null }) {
+// kpis: { CODE: { weekday, weekend } } của đúng tháng; pauses: khoảng tạm dừng từ /api/finance/pauses
+export function buildRevenueSummary({ month, reports, finance, prevFinance, config, prevConfig, facilityList, kpis = {}, pauses = [], selectedFacility = null }) {
   const [year, mon] = month.split('-').map(Number);
   const daysInMonth = new Date(year, mon, 0).getDate();
   const codes = (facilityList || []).map(f => facilityCode(f.name));
@@ -60,21 +47,34 @@ export function buildRevenueSummary({ month, reports, finance, prevFinance, conf
   const curByDay = revenueByDay(reports, month);
   const prevByDay = revenueByDay(reports, previousMonth(month));
 
-  // Ngày cuối đã có số (của cơ sở đang xem): so với tháng trước chỉ tới đúng ngày này, tránh so tháng dở với cả tháng
+  const isPaused = makePauseChecker(pauses);
+  // Cơ sở phải có số mỗi ngày: có số trong tháng này hoặc tháng trước, trừ ngày tạm dừng
+  const hasAny = (byDay, code) => Object.values(byDay).some(v => (v[code] || 0) > 0);
+  const expected = codes.filter(code => inScope(code) && (hasAny(curByDay, code) || hasAny(prevByDay, code)));
+
+  // Ngày cuối đã có số (của cơ sở đang xem)
   let lastDay = 0;
+  for (let d = 1; d <= daysInMonth; d++) if (sumValues(curByDay[d], inScope) > 0) lastDay = d;
+
+  // compareDay: tới ngày này mọi cơ sở đều đủ số. So với tháng trước chỉ tới đây,
+  // tránh lấy tháng thiếu số của một cơ sở đi so với tháng trước đủ số.
+  let compareDay = lastDay;
   const days = [];
   for (let d = 1; d <= daysInMonth; d++) {
+    const date = `${month}-${pad(d)}`;
     const revenue = sumValues(curByDay[d], inScope);
-    if (revenue > 0) lastDay = d;
+    const missing = d <= lastDay ? expected.filter(code => !((curByDay[d] || {})[code] > 0) && !isPaused(code, date)) : [];
+    if (missing.length && compareDay >= d) compareDay = d - 1;
     const dow = new Date(year, mon - 1, d).getDay();
-    const isWeekend = dow === 5 || dow === 6; // T6, T7 — giống HeatmapKPI
+    const isWeekend = dow === 5 || dow === 6; // thứ Sáu, thứ Bảy — giống HeatmapKPI
     let target = 0;
     for (const code of codes) {
-      if (!inScope(code) || !kpis[code]) continue;
-      target += Number(isWeekend ? kpis[code].weekend_target : kpis[code].weekday_target) || 0;
+      if (!inScope(code) || isPaused(code, date)) continue;
+      target += kpiFor(kpis, code, isWeekend);
     }
-    days.push({ day: d, date: `${pad(d)}/${pad(mon)}`, isWeekend, revenue, target });
+    days.push({ day: d, date: `${pad(d)}/${pad(mon)}`, isWeekend, revenue, target, missing });
   }
+  const firstGap = compareDay < lastDay ? days[compareDay] : null;
 
   const sumMonth = (byDay, untilDay) => {
     let total = 0;
@@ -96,18 +96,25 @@ export function buildRevenueSummary({ month, reports, finance, prevFinance, conf
 
   const hasFinance = Boolean(finance?.daily?.length);
   const revenue = sumMonth(curByDay, daysInMonth);
-  const prevRevenue = sumMonth(prevByDay, lastDay);
+  const cmpRevenue = sumMonth(curByDay, compareDay);
+  const prevRevenue = compareDay > 0 ? sumMonth(prevByDay, compareDay) : 0;
   const cur = financeTotals(finance, config, daysInMonth);
-  const prev = financeTotals(prevFinance, prevConfig, lastDay);
+  const cmp = financeTotals(finance, config, compareDay);
+  const prev = compareDay > 0 ? financeTotals(prevFinance, prevConfig, compareDay) : null;
 
+  // cmp*: số tháng này tới compareDay, dùng để tính % so với cùng kỳ (prev*)
   const totals = {
     revenue,
+    cmpRevenue,
     prevRevenue: prevRevenue || null,
     expense: cur ? cur.expense : null,
+    cmpExpense: cmp ? cmp.expense : null,
     prevExpense: prev ? prev.expense : null,
     profit: cur ? revenue - cur.expense : null,
+    cmpProfit: cmp ? cmpRevenue - cmp.expense : null,
     prevProfit: prev && prevRevenue ? prevRevenue - prev.expense : null,
     tickets: cur ? cur.tickets : null,
+    cmpTickets: cmp ? cmp.tickets : null,
     prevTickets: prev ? prev.tickets : null,
   };
 
@@ -159,5 +166,5 @@ export function buildRevenueSummary({ month, reports, finance, prevFinance, conf
       .sort((a, b) => b.rate - a.rate);
   }
 
-  return { lastDay, daysInMonth, days, totals, facilities, expenseGroups, promo, hasFinance, hasPrevFinance: Boolean(prev) };
+  return { lastDay, compareDay, firstGap, daysInMonth, days, totals, facilities, expenseGroups, promo, hasFinance, hasPrevFinance: Boolean(prev) };
 }

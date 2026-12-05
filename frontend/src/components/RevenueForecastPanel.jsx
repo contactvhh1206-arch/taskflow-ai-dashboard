@@ -34,7 +34,9 @@ const methodNote = (m) => (m.chain.method === 'actual_run_rate'
   ? `Số đã có của ${monthLabel(m.month)} cộng phần còn lại, ước tính từ tháng này${m.seasonalFactor === null ? '' : `, ${m.baseMonths.map(monthLabel).join(', ')}, mùa năm trước`} và thứ trong tuần.`
   : `Tính từ trung bình/ngày ${m.baseMonths.map(monthLabel).join(', ')}${m.seasonalFactor === null ? ', chưa có hệ số mùa vì thiếu số năm trước' : ' và hệ số mùa năm trước'}.`);
 
-export default function RevenueForecastPanel({ user, refreshToggle }) {
+// Dự đoán luôn tính tới hôm nay. selectedMonth chỉ để chọn sẵn tab và báo khi tháng tra cứu khác tháng dự đoán.
+// facility: mã cơ sở đang lọc (null = mọi cơ sở); số toàn chuỗi vẫn giữ nguyên.
+export default function RevenueForecastPanel({ user, refreshToggle, selectedMonth = null, facility = null }) {
   const [state, setState] = React.useState({ loading: true, error: '', data: null });
   const [tab, setTab] = React.useState('current');
   const [bandInput, setBandInput] = React.useState('');
@@ -54,6 +56,12 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
       .catch(e => { if (alive) setState({ loading: false, error: e.message || 'Không tải được dự đoán.', data: null }); });
     return () => { alive = false; };
   }, [refreshToggle, reloadKey]);
+
+  // Chọn tháng tra cứu trùng tháng sau thì mở sẵn tab tháng sau
+  React.useEffect(() => {
+    const d = state.data;
+    if (d && selectedMonth) setTab(selectedMonth === d.next.month ? 'next' : 'current');
+  }, [selectedMonth, state.data]);
 
   const saveBand = async () => {
     setSaving(true);
@@ -85,7 +93,9 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
 
   const m = tab === 'current' ? data.current : data.next;
   const c = m.chain;
-  const missing = m.facilities.filter(r => r.missingDates.length > 0);
+  const rows = facility ? m.facilities.filter(r => r.facility === facility) : m.facilities;
+  const missing = rows.filter(r => r.missingDates.length > 0);
+  const otherMonth = selectedMonth && selectedMonth !== data.current.month && selectedMonth !== data.next.month;
   const chainScores = data.accuracy.filter(a => a.facility === 'ALL').slice(0, 6);
 
   return (
@@ -97,6 +107,7 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
             Dự đoán doanh thu
           </h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Số liệu có tới {dayLabel(data.lastDataDate)}. Đây là ước tính, không phải số chốt.</p>
+          {otherMonth && <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 mt-1" role="status">Dự đoán luôn tính tới hôm nay, không đổi theo tháng tra cứu {monthLabel(selectedMonth)}.</p>}
         </div>
         <div className="inline-flex self-start rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden" role="group" aria-label="Chọn tháng dự đoán">
           {[['current', data.current.month], ['next', data.next.month]].map(([key, month]) => (
@@ -171,6 +182,8 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
         </p>
       )}
 
+      {facility && <p className="text-sm text-gray-700 dark:text-gray-300">Các ô trên là toàn chuỗi; phần từng cơ sở dưới đây chỉ hiện <b>{facility}</b>.</p>}
+
       {missing.length > 0 && (
         <p className="text-sm text-amber-800 dark:text-amber-300" role="status">
           Có ngày chưa nhập số, không tính vào trung bình: {missing.map(r => `${r.facility} (${r.missingDates.slice(0, 5).map(shortDay).join(', ')}${r.missingDates.length > 5 ? ` +${r.missingDates.length - 5}` : ''})`).join('; ')}.
@@ -178,7 +191,7 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
       )}
 
       <ul className="md:hidden divide-y divide-gray-100 dark:divide-gray-800 border-y border-gray-100 dark:border-gray-800" aria-label={`Dự đoán doanh thu từng cơ sở ${monthLabel(m.month)}`}>
-        {m.facilities.map(r => (
+        {rows.map(r => (
           <li key={r.facility} className="py-3 text-sm text-gray-800 dark:text-gray-200 tabular-nums">
             <div className="flex items-center justify-between gap-2">
               <p className="font-bold text-gray-900 dark:text-white">
@@ -212,7 +225,7 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
             </tr>
           </thead>
           <tbody>
-            {m.facilities.map(r => (
+            {rows.map(r => (
               <tr key={r.facility} className="border-b border-gray-100 dark:border-gray-800 text-gray-800 dark:text-gray-200 tabular-nums">
                 <th scope="row" className="py-2 pr-3 font-bold text-left">
                   {r.facility}
