@@ -55,7 +55,15 @@ const rangeText = (values, unit = '') => {
 const actualSteps = (rows) => {
     const steps = [`Đã có thật: ${fmt(total(rows, r => r.done))}.`];
     if (rows.every(r => r.basis.restDays === 0)) {
-        steps.push('Các cơ sở đã đủ số mọi ngày, không còn phần ước tính.');
+        const rested = rows.filter(r => (r.pausedDays || 0) > 0);
+        const full = rows.filter(r => !rested.includes(r));
+        if (!rested.length) steps.push('Các cơ sở đã đủ số mọi ngày, không còn phần ước tính.');
+        else {
+            const parts = [];
+            if (full.length) parts.push(`${names(full)} đã có số mọi ngày`);
+            parts.push(`các ngày không có số của ${names(rested)} đều là ngày nghỉ`);
+            steps.push(`${parts.join(', ')}; không còn phần ước tính.`.replace(/^./, c => c.toUpperCase()));
+        }
         return steps;
     }
     const pending = rows.filter(r => r.basis.restDays > 0);
