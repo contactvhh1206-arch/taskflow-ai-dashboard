@@ -1,11 +1,12 @@
 import React from 'react';
 import { fetchFinanceConfig, fetchFinanceMonth, fetchReports } from '../services/dataService.js';
 import { buildRevenueSummary, previousMonth, readFacilityKpis } from '../utils/financeSummary.js';
+import { money } from '../utils/money.js';
 
 const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0));
 const shortMonth = (m) => `T${Number(m.split('-')[1])}`;
 
-// Màu theo vai trò: doanh thu = xanh, lợi nhuận/chi = cam, ngày cuối tuần = xanh đậm
+// Màu theo vai trò: doanh thu = xanh, còn lại sau chi = cam, ngày cuối tuần = xanh đậm
 const COLOR_MAIN = 'bg-[#2a78d6] dark:bg-[#3987e5]';
 const COLOR_WEEKEND = 'bg-[#1c5cab] dark:bg-[#7fb0ee]';
 const COLOR_SECOND = 'bg-[#eb6834] dark:bg-[#d95926]';
@@ -29,7 +30,7 @@ const LegendItem = ({ swatch, label }) => (
   </span>
 );
 
-function StatTile({ label, value, prev, prevLabel, emptyText }) {
+function StatTile({ label, note, value, prev, prevLabel, emptyText, isMoney = true }) {
   let delta = null;
   if (value !== null && prev) {
     const change = (value - prev) / Math.abs(prev);
@@ -37,10 +38,12 @@ function StatTile({ label, value, prev, prevLabel, emptyText }) {
   }
   return (
     <div className="bg-white dark:bg-[#1e1e1e] rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-4 min-w-0">
-      <div className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{label}</div>
-      <div className="text-xl md:text-2xl font-black text-gray-900 dark:text-white mt-1 truncate">
+      <div className="text-sm font-bold text-gray-600 dark:text-gray-300">{label}</div>
+      {note && <div className="text-xs text-gray-500 dark:text-gray-400">{note}</div>}
+      <div className="text-xl md:text-2xl font-black text-gray-900 dark:text-white mt-1 truncate tabular-nums">
         {value === null ? '–' : fmt(value)}
       </div>
+      {isMoney && value !== null && <div className="text-xs font-semibold text-gray-600 dark:text-gray-300 tabular-nums">≈ {money(value)}</div>}
       <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 min-h-[16px]">
         {value === null ? emptyText : (delta || 'Chưa có số tháng trước để so')}
       </div>
@@ -186,9 +189,9 @@ export default function RevenueSummaryCharts({ selectedMonth, facilityList, refr
       )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatTile label="Doanh thu" value={totals.revenue} prev={totals.prevRevenue} prevLabel={prevLabel} />
-        <StatTile label="Chi phí" value={totals.expense} prev={totals.prevExpense} prevLabel={prevLabel} emptyText={noFile} />
-        <StatTile label="Lợi nhuận" value={totals.profit} prev={totals.prevProfit} prevLabel={prevLabel} emptyText={noFile} />
-        <StatTile label="Số vé" value={totals.tickets} prev={totals.prevTickets} prevLabel={prevLabel} emptyText={noFile} />
+        <StatTile label="Chi phát sinh" value={totals.expense} prev={totals.prevExpense} prevLabel={prevLabel} emptyText={noFile} />
+        <StatTile label="Doanh thu trừ chi" note="Chưa trừ lương, mặt bằng" value={totals.profit} prev={totals.prevProfit} prevLabel={prevLabel} emptyText={noFile} />
+        <StatTile label="Số vé" value={totals.tickets} prev={totals.prevTickets} prevLabel={prevLabel} emptyText={noFile} isMoney={false} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -198,7 +201,7 @@ export default function RevenueSummaryCharts({ selectedMonth, facilityList, refr
           legend={
             <div className="flex flex-wrap gap-3">
               <LegendItem swatch={`w-3 h-3 rounded-sm ${COLOR_MAIN}`} label="Ngày thường" />
-              <LegendItem swatch={`w-3 h-3 rounded-sm ${COLOR_WEEKEND}`} label="T6, T7" />
+              <LegendItem swatch={`w-3 h-3 rounded-sm ${COLOR_WEEKEND}`} label="Thứ Sáu, thứ Bảy" />
               {days.some(d => d.target > 0) && <LegendItem swatch="w-3 h-0.5 bg-gray-900 dark:bg-gray-100" label="KPI" />}
             </div>
           }
@@ -207,12 +210,12 @@ export default function RevenueSummaryCharts({ selectedMonth, facilityList, refr
         </Panel>
 
         <Panel
-          title="Doanh thu và lợi nhuận theo cơ sở"
-          hint="Bấm vào một cơ sở để xem riêng cơ sở đó"
+          title="Doanh thu và phần còn lại sau chi, theo cơ sở"
+          hint="Phần còn lại chưa trừ lương, mặt bằng. Bấm vào một cơ sở để xem riêng."
           legend={
             <div className="flex flex-wrap gap-3">
               <LegendItem swatch={`w-3 h-3 rounded-sm ${COLOR_MAIN}`} label="Doanh thu" />
-              {hasFinance && <LegendItem swatch={`w-3 h-3 rounded-sm ${COLOR_SECOND}`} label="Lợi nhuận" />}
+              {hasFinance && <LegendItem swatch={`w-3 h-3 rounded-sm ${COLOR_SECOND}`} label="Còn lại sau chi" />}
             </div>
           }
         >

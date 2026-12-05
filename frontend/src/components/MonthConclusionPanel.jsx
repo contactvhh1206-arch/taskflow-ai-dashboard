@@ -2,6 +2,7 @@ import React from 'react';
 import ForecastWhy from './ForecastWhy.jsx';
 import { pauseLabel } from '../utils/facilityPauses.js';
 import { createNarrative, fetchMonthConclusion, fetchNarrative } from '../services/dataService.js';
+import { money } from '../utils/money.js';
 
 // Kết luận và phân tích tháng đang tra cứu; mọi số và câu chữ do backend tính (backend/src/services/monthConclusion.js).
 const fmt = (v) => (v === null || v === undefined ? '—' : new Intl.NumberFormat('vi-VN').format(Math.round(v)));
@@ -300,7 +301,7 @@ export default function MonthConclusionPanel({ selectedMonth, refreshToggle }) {
         <>
           {c.revenue !== null && c.revenue !== undefined && (
             <p className="text-lg md:text-xl font-bold text-gray-900 dark:text-white leading-snug text-pretty">
-              Tạm tính {c.lastDay} ngày đầu: <span className="tabular-nums">{fmt(c.revenue)}</span>
+              Tạm tính {c.lastDay} ngày đầu: <span className="tabular-nums">{fmt(c.revenue)}</span> <span className="tabular-nums font-semibold text-gray-600 dark:text-gray-300">(≈ {money(c.revenue)})</span>
               {c.vsPrevious && <>, {trendWord(c.vsPrevious.trend)} <span className={`tabular-nums ${deltaColor(c.vsPrevious.changePct)}`}>{fmtPct(c.vsPrevious.changePct)}</span> so với cùng {c.lastDay} ngày {monthLabel(c.previousMonth)}</>}.
             </p>
           )}
