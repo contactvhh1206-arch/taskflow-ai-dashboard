@@ -1,5 +1,6 @@
 import React from 'react';
 import ForecastWhy from './ForecastWhy.jsx';
+import { pauseLabel } from '../utils/facilityPauses.js';
 import { fetchRevenueForecast, saveForecastSettings } from '../services/dataService.js';
 
 // Dự đoán doanh thu: mọi số do backend tính (backend/src/services/revenueForecast.js), màn hình chỉ hiển thị.
@@ -160,6 +161,12 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
         </div>
       )}
 
+      {m.paused?.length > 0 && (
+        <p className="text-sm text-gray-700 dark:text-gray-300" role="status">
+          {m.paused.map(pauseLabel).join('; ')}. Ngày nghỉ tính 0 đồng, không phải thiếu số.
+        </p>
+      )}
+
       {missing.length > 0 && (
         <p className="text-sm text-amber-800 dark:text-amber-300" role="status">
           Có ngày chưa nhập số, không tính vào trung bình: {missing.map(r => `${r.facility} (${r.missingDates.slice(0, 5).map(shortDay).join(', ')}${r.missingDates.length > 5 ? ` +${r.missingDates.length - 5}` : ''})`).join('; ')}.
@@ -183,7 +190,10 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
           <tbody>
             {m.facilities.map(r => (
               <tr key={r.facility} className="border-b border-gray-100 dark:border-gray-800 text-gray-800 dark:text-gray-200 tabular-nums">
-                <th scope="row" className="py-2 pr-3 font-bold text-left">{r.facility}</th>
+                <th scope="row" className="py-2 pr-3 font-bold text-left">
+                  {r.facility}
+                  {r.pausedDays > 0 && <span className="ml-2 align-middle rounded bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-bold text-gray-600 dark:text-gray-300">Nghỉ {r.pausedDays} ngày</span>}
+                </th>
                 <td className="py-2 pr-3 text-right">{r.daysWithData ? `${fmt(r.done)} (${r.daysWithData} ngày)` : '—'}</td>
                 <td className="py-2 pr-3 text-right font-bold">{fmt(r.forecast)}</td>
                 <td className="py-2 pr-3 text-right">{fmt(r.lastYear)}</td>
@@ -195,7 +205,7 @@ export default function RevenueForecastPanel({ user, refreshToggle }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-gray-500 dark:text-gray-400">Từng cơ sở dao động nhiều hơn toàn chuỗi (khoảng ±{m.facilities[0]?.bandPct ?? '—'}%), chỉ nên đọc như hướng tham khảo.</p>
+      <p className="text-xs text-gray-500 dark:text-gray-400">Từng cơ sở dao động nhiều hơn toàn chuỗi (khoảng ±{Math.max(0, ...m.facilities.map(r => r.bandPct || 0)) || '—'}%), chỉ nên đọc như hướng tham khảo.</p>
 
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-t border-gray-200 dark:border-gray-700 pt-3">
         <div className="text-sm text-gray-700 dark:text-gray-300">

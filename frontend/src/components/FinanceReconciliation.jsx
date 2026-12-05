@@ -1,5 +1,6 @@
 import React from 'react';
 import { fetchFinanceConfig, fetchFinanceMonth, fetchFinanceMonths, saveFinanceConfig } from '../services/dataService.js';
+import FacilityPausesCard from './FacilityPausesCard.jsx';
 
 const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0));
 const pct = (a, b) => (b ? `${((a / b) * 100).toFixed(1)}%` : '–');
@@ -503,6 +504,8 @@ export default function FinanceReconciliation({ user }) {
           )}
         </>
       )}
+
+      <FacilityPausesCard canEdit={canEdit} />
 
       {canEdit && <FinanceSettings config={config} onSaved={setConfig} />}
     </div>

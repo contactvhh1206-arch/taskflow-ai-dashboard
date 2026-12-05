@@ -353,6 +353,18 @@ const chatStreamHandler = async (req, res) => {
                     }
                 }
                 dbContextStr += truncatedNote;
+
+                // Cơ sở tạm dừng trong các tháng vừa nạp: ngày trống của cơ sở đó là ngày nghỉ, không phải thiếu số
+                try {
+                    const pauseDates = targets.flatMap(t => {
+                        const days = new Date(t.year, t.month, 0).getDate();
+                        return Array.from({ length: days }, (_, i) => fmt(t.year, t.month, i + 1));
+                    });
+                    const pauseBlock = financeInsights.formatPauseBlock(await financeInsights.loadPauses(), pauseDates);
+                    if (pauseBlock) dbContextStr += `\n\n[CƠ SỞ TẠM DỪNG]:\n` + pauseBlock;
+                } catch (e) {
+                    console.warn('[AI] Không tải được danh sách cơ sở tạm dừng:', e.message);
+                }
             }
             
             // Dự đoán doanh thu và chi phí: chỉ nạp khi câu hỏi liên quan, để đỡ tốn token.
@@ -633,7 +645,8 @@ Báo cáo ca CHỈ ghi ai NGHỈ. Nó KHÔNG ghi ai đi làm. Vì vậy:
 3. **Số ngày dùng để chia trung bình PHẢI lấy đúng từ dòng [PHẠM VI DỮ LIỆU THỰC CÓ]** hoặc cột "Số ngày có dữ liệu" của từng cơ sở. Cấm chia theo ngày hôm nay, cấm chia theo số ngày của tháng. **Cấm tự tính dự đoán doanh thu**: số dự đoán chỉ được lấy từ khối [DỰ ĐOÁN DOANH THU]. Nếu không có khối đó thì viết: "Sếp hỏi kèm chữ 'dự đoán' để hệ thống nạp số."
 4. **So sánh hai tháng có số ngày lệch nhau thì bắt buộc so bằng TB/ngày**, đồng thời nói rõ tháng đang chạy mới có bao nhiêu ngày dữ liệu. Cấm kết luận "sụt giảm" chỉ vì tháng hiện tại chưa kết thúc.
 5. **Ngày ghi 0 đồng ở cả chuỗi là KẾ TOÁN CHƯA NHẬP SỐ LIỆU, không phải cơ sở nghỉ bán.** Doanh thu do bộ phận kế toán nhập tập trung, nên cả 6 cơ sở cùng bằng 0 một ngày là lỗi nhập liệu ở khâu kế toán — **CẤM quy trách nhiệm cho quản lý cơ sở** hay kết luận cơ sở ế ngày đó. Nếu khối dữ liệu có mục **[CẢNH BÁO THIẾU SỐ LIỆU]**: bắt buộc nêu thẳng những ngày đó trong câu trả lời, và khi so sánh giữa các kỳ phải đưa thêm con số sau khi loại các ngày rỗng ra khỏi mẫu số — vì vài ngày rỗng cuối tháng đủ sức lật ngược kết luận tăng thành giảm. Không tự ý xoá chúng khỏi bảng, chỉ nói rõ ảnh hưởng.
-6. **Phân biệt "chưa được nạp" với "không tồn tại".** Trước khi viết "hệ thống không có dữ liệu tháng X", phải soi lại xem trong [DỮ LIỆU HỆ THỐNG] có khối nào mang nhãn tháng X không. Nếu không thấy khối đó → viết đúng: "Dữ liệu tháng X chưa được nạp vào ngữ cảnh câu hỏi này, sếp hỏi lại kèm chữ 'tháng X' để hệ thống nạp." TUYỆT ĐỐI không tuyên bố hệ thống không có dữ liệu.
+6. **Ngày cơ sở tạm dừng không phải thiếu số.** Nếu có khối **[CƠ SỞ TẠM DỪNG]**: những ngày nằm trong khoảng nghỉ của cơ sở đó là cơ sở đóng cửa, KHÔNG phải kế toán quên nhập và KHÔNG phải cơ sở ế. Không đưa các ngày đó vào mẫu số khi tính trung bình/ngày của cơ sở, và nói rõ cơ sở đang tạm dừng khi doanh thu của nó giảm.
+7. **Phân biệt "chưa được nạp" với "không tồn tại".** Trước khi viết "hệ thống không có dữ liệu tháng X", phải soi lại xem trong [DỮ LIỆU HỆ THỐNG] có khối nào mang nhãn tháng X không. Nếu không thấy khối đó → viết đúng: "Dữ liệu tháng X chưa được nạp vào ngữ cảnh câu hỏi này, sếp hỏi lại kèm chữ 'tháng X' để hệ thống nạp." TUYỆT ĐỐI không tuyên bố hệ thống không có dữ liệu.
 
 ## QUY TẮC ĐỌC DỰ ĐOÁN VÀ CHI PHÍ
 1. **Mọi số trong khối [DỰ ĐOÁN DOANH THU], [KẾT LUẬN THÁNG] và [CHI PHÁT SINH THEO FILE TỔNG] phải chép nguyên.** Cấm tự tính lại, cấm tự làm tròn thành số khác, cấm tự đưa ra khoảng dao động hay nhận định tăng/giảm/bằng khác với khối dữ liệu.

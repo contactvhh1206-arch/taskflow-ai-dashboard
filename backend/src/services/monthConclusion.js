@@ -1,6 +1,7 @@
 // Kết luận và phân tích một tháng. Hàm thuần: không đọc DB, không dùng AI.
 // Mọi so sánh tính theo TB/ngày rồi quy về đúng số ngày đã có, để tháng đang chạy không bị so với cả tháng.
 const { buildRevenueForecast, isTetDay, addMonths, daysInMonth, datesOfMonth, classify, pct } = require('./revenueForecast');
+const { makePauseChecker, pausesWithin, pauseText } = require('./facilityPauses');
 
 const MIN_DAYS = 5;             // Ít hơn thì chưa kết luận
 const FULL_MONTH_MIN_DAYS = 20;
@@ -218,7 +219,7 @@ const expensesOf = (expenses, month, previous) => {
 };
 
 // Dự đoán làm trước ngày đầu tháng: ưu tiên bản đã lưu, không có thì tính lại từ số trước tháng đó
-const openingForecast = (rows, snapshots, month, flatBandPct) => {
+const openingForecast = (rows, snapshots, month, flatBandPct, pauses) => {
     const latest = {};
     for (const s of snapshots || []) {
         if (s.target_month !== month || s.made_on >= `${month}-01`) continue;
@@ -233,7 +234,7 @@ const openingForecast = (rows, snapshots, month, flatBandPct) => {
         };
     }
     const today = fromUtc(toUtc(`${month}-01`) - DAY_MS);
-    const f = buildRevenueForecast(rows, { today, flatBandPct }).next;
+    const f = buildRevenueForecast(rows, { today, flatBandPct, pauses }).next;
     if (f.chain.forecast === null || f.baseMonths.length < 3) return null;
     return {
         source: 'recomputed', madeOn: today, forecast: f.chain.forecast, low: f.chain.low, high: f.chain.high,
@@ -264,6 +265,9 @@ const TREND_WORD = { up: 'tăng', flat: 'bằng', down: 'giảm' };
 
 const writeSummary = (c) => {
     const lines = [];
+    const pausedNote = () => {
+        if (c.paused.length) lines.push(`${c.paused.map(pauseText).join('; ')}. Phần so sánh chỉ tính các ngày cơ sở mở cửa; ngày nghỉ không phải thiếu số.`);
+    };
     const provisional = c.status === 'provisional';
     const head = provisional
         ? `Tạm tính ${c.lastDay} ngày đầu ${monthLabel(c.month)}: doanh thu ${fmt(c.revenue)}`
@@ -302,12 +306,13 @@ const writeSummary = (c) => {
     if (r && r.withinBand === false) {
         lines.push(`Dự đoán đầu tháng ${fmt(r.forecast)} lệch ${pctText(r.errorPct)} so với ${provisional ? 'mức đang hướng tới' : 'thực tế'}, nằm ngoài khoảng dao động.`);
     }
+    pausedNote();
     return lines;
 };
 
 const writeChecks = (c) => {
     const checks = [];
-    if (c.lagging.length) checks.push(`Số của ${c.lagging.join(', ')} nhập chậm hơn cơ sở khác, nên mới so được tới ngày ${c.lastDay}.`);
+    if (c.lagging.length) checks.push(`Kế toán chưa nhập số của ${c.lagging.join(', ')} tới ngày mới nhất, nên mới so được tới ngày ${c.lastDay}.`);
     if (c.missingFacilities.length) checks.push(`${c.missingFacilities.join(', ')} có số tháng trước nhưng chưa có số tháng này.`);
     if (c.missing.length) {
         const list = c.missing.map(m => `${m.facility} (${m.dates.slice(0, 4).map(dayLabel).join(', ')}${m.dates.length > 4 ? ` +${m.dates.length - 4}` : ''})`);
@@ -344,37 +349,56 @@ const writeChecks = (c) => {
 
 // rows: [{date, facility_code, revenue, tickets, from_file}]; sources: kết quả compareSourcesWithPrevious;
 // expenses: {daily, items}; kpi: {appliedFrom, data} đang áp dụng cho tháng đó; snapshots: bản dự đoán đã lưu (loại 'seasonal')
-function buildMonthConclusion({ month, today, rows, sources = [], expenses = null, kpi = null, snapshots = [], flatBandPct }) {
+// pauses: [{facility_code, start_date, end_date|null}] khoảng cơ sở tạm dừng; ngày nghỉ không phải thiếu số
+function buildMonthConclusion({ month, today, rows, sources = [], expenses = null, kpi = null, snapshots = [], flatBandPct, pauses = [] }) {
     const known = (rows || []).filter(r => r.date <= today);
     const byFacility = indexRows(known);
     const previous = addMonths(month, -1);
     const total = daysInMonth(month);
-    const monthEnd = datesOfMonth(month)[total - 1];
+    const monthDates = datesOfMonth(month);
+    const monthEnd = monthDates[total - 1];
+    const cutoff = today > monthEnd ? monthEnd : today;
+    const isPaused = makePauseChecker(pauses);
+    const pausedOn = (code, d) => !byFacility[code]?.[d] && isPaused(code, d);
     const datesIn = (code, m) => Object.keys(byFacility[code]).filter(d => d.slice(0, 7) === m).sort();
-    // Cơ sở đang hoạt động: có số trong tháng này hoặc tháng liền trước
-    const expected = Object.keys(byFacility).filter(c => datesIn(c, month).length || datesIn(c, previous).length).sort();
+    const elapsed = monthDates.filter(d => d <= cutoff);
+    // Cơ sở đang hoạt động: có số trong tháng này hoặc tháng liền trước, trừ cơ sở tạm dừng từ đầu tháng tới nay
+    const pausedAllMonth = (c) => !datesIn(c, month).length && elapsed.length > 0 && elapsed.every(d => pausedOn(c, d));
+    const expected = Object.keys(byFacility).filter(c => (datesIn(c, month).length || datesIn(c, previous).length) && !pausedAllMonth(c)).sort();
     const active = expected.filter(c => datesIn(c, month).length);
-    const base = { month, previousMonth: previous, daysInMonth: total, facilities: expected };
+    const paused = pausesWithin(pauses, monthDates).filter(p => byFacility[p.facility]);
+    const base = { month, previousMonth: previous, daysInMonth: total, facilities: expected, paused };
     if (!active.length) return { ...base, status: 'no_data' };
 
     const lastDateOf = Object.fromEntries(active.map(c => [c, datesIn(c, month).pop()]));
-    const commonLast = Object.values(lastDateOf).sort()[0]; // Ngày mà mọi cơ sở đều đã có số
+    // Ngày cuối đã "xong" của cơ sở: ngày có số cuối, nối thêm các ngày tạm dừng liền sau (tới hôm nay)
+    const coveredLast = (c) => {
+        let last = lastDateOf[c];
+        for (const d of monthDates) {
+            if (d <= last) continue;
+            if (d > cutoff || !pausedOn(c, d)) break;
+            last = d;
+        }
+        return last;
+    };
+    const coveredOf = Object.fromEntries(active.map(c => [c, coveredLast(c)]));
+    const commonLast = Object.values(coveredOf).sort()[0]; // Ngày mà mọi cơ sở đều đã có số hoặc đang nghỉ
     const newestLast = Object.values(lastDateOf).sort().pop();
     const lastDay = Number(commonLast.slice(8));
     const filed = active.length === expected.length
-        && active.every(c => lastDateOf[c] === monthEnd && byFacility[c][monthEnd].fromFile);
+        && active.every(c => coveredOf[c] === monthEnd && byFacility[c][lastDateOf[c]].fromFile);
     const status = filed ? 'final' : 'provisional';
-    const lagging = active.filter(c => lastDateOf[c] < newestLast);
+    const lagging = active.filter(c => coveredOf[c] < newestLast);
     if (status === 'provisional' && lastDay < MIN_DAYS) return { ...base, status: 'too_early', lastDay, lagging };
 
     const chain = chainByDate(byFacility);
     const missing = active.map(code => {
         const first = Object.keys(byFacility[code]).sort()[0]; // Cơ sở mới mở: chỉ tính từ ngày đầu tiên có số
-        return { facility: code, dates: datesOfMonth(month).slice(0, lastDay).filter(d => d >= first && !byFacility[code][d]) };
+        return { facility: code, dates: monthDates.slice(0, lastDay).filter(d => d >= first && !byFacility[code][d] && !pausedOn(code, d)) };
     }).filter(m => m.dates.length);
 
     const periods = active.map(c => ({ facility: c, ...period(byFacility[c], month, lastDay) }));
-    const outlook = buildRevenueForecast(known, { today: today > monthEnd ? monthEnd : today, flatBandPct });
+    const outlook = buildRevenueForecast(known, { today: cutoff, flatBandPct, pauses });
     const cur = outlook.current;
     const nxt = outlook.next;
     const pick = ({ forecast, low, high, bandPct, yoyPct, trend, lastYear, needPerDay }) => ({ forecast, low, high, bandPct, yoyPct, trend, lastYear, needPerDay });
@@ -398,7 +422,7 @@ function buildMonthConclusion({ month, today, rows, sources = [], expenses = nul
         sources,
         kpi: kpiOf(kpi, byFacility, month, lastDay),
         expenses: expensesOf(expenses, month, previous),
-        forecastReview: reviewForecast(openingForecast(known, snapshots, month, flatBandPct), cur.facilities),
+        forecastReview: reviewForecast(openingForecast(known, snapshots, month, flatBandPct, pauses), cur.facilities),
         next: { month: nxt.month, hasTet: nxt.hasTet, ...pick(nxt.chain), why: nxt.why },
     };
     c.summary = writeSummary(c);

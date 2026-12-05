@@ -6,6 +6,7 @@ const { buildRevenueForecast, addMonths, DEFAULT_FLAT_BAND_PCT } = require('./re
 const { compareSourcesWithPrevious } = require('./revenueSources');
 const { buildMonthConclusion } = require('./monthConclusion');
 const { loadKpiForMonth } = require('./kpiSettings');
+const { pausesWithin, pauseText } = require('./facilityPauses');
 
 // Khớp quyền mở tab "Tổng quan doanh thu" ở frontend
 const FINANCE_READ_ROLES = ['SUPER_ADMIN', 'VICE_PRESIDENT', 'FINANCE_DEPT', 'DEPARTMENT_HEAD'];
@@ -42,6 +43,20 @@ const loadForecastRows = async (fromDate) => {
     return [...rows.values()];
 };
 
+// Khoảng cơ sở tạm dừng (migration 013). Chưa chạy migration thì coi như không có cơ sở nào nghỉ
+const loadPauses = async () => {
+    try {
+        const { rows } = await pool.query(
+            `SELECT id, facility_code, to_char(start_date, 'YYYY-MM-DD') AS start_date,
+                    to_char(end_date, 'YYYY-MM-DD') AS end_date, note, created_by
+             FROM facility_pauses ORDER BY start_date DESC, facility_code`);
+        return rows;
+    } catch (e) {
+        if (e.code === TABLE_MISSING) return [];
+        throw e;
+    }
+};
+
 const loadFlatBand = async () => {
     try {
         const { rows } = await pool.query('SELECT flat_band_pct::float AS value FROM finance_forecast_settings WHERE id = 1');
@@ -56,8 +71,8 @@ const loadFlatBand = async () => {
 const computeForecast = async () => {
     const today = vietnamToday();
     const fromDate = `${Number(today.slice(0, 4)) - 2}-01-01`;
-    const [rows, flatBandPct] = await Promise.all([loadForecastRows(fromDate), loadFlatBand()]);
-    return { today, rows, forecast: buildRevenueForecast(rows, { today, flatBandPct }) };
+    const [rows, flatBandPct, pauses] = await Promise.all([loadForecastRows(fromDate), loadFlatBand(), loadPauses()]);
+    return { today, rows, pauses, forecast: buildRevenueForecast(rows, { today, flatBandPct, pauses }) };
 };
 
 // --- Nhận diện câu hỏi ---
@@ -149,12 +164,19 @@ const loadSourceRows = async (months) => {
 
 const computeConclusion = async (month) => {
     const previous = addMonths(month, -1);
-    const [rows, flatBandPct, kpi, snapshots, expenses, src] = await Promise.all([
+    const [rows, flatBandPct, kpi, snapshots, expenses, src, pauses] = await Promise.all([
         loadForecastRows(HISTORY_START), loadFlatBand(), loadKpiForMonth(month), loadSnapshots(month),
-        loadExpenseSummary([month, previous]), loadSourceRows([month, previous]),
+        loadExpenseSummary([month, previous]), loadSourceRows([month, previous]), loadPauses(),
     ]);
     const sources = compareSourcesWithPrevious(src.tickets, src.days, { month, previous, serviceTypes: src.serviceTypes });
-    return buildMonthConclusion({ month, today: vietnamToday(), rows, sources, expenses, kpi, snapshots, flatBandPct });
+    return buildMonthConclusion({ month, today: vietnamToday(), rows, sources, expenses, kpi, snapshots, flatBandPct, pauses });
+};
+
+// Khối nói rõ cơ sở nào đang tạm dừng trong các ngày đang xem, để AI không gọi ngày nghỉ là thiếu số
+const formatPauseBlock = (pauses, dates) => {
+    const list = pausesWithin(pauses, dates);
+    if (!list.length) return '';
+    return list.map(p => `- ${pauseText(p)}${p.note ? `: ${p.note}` : ''}`).join('\n');
 };
 
 // --- Viết khối dữ liệu ---
@@ -172,6 +194,7 @@ const formatMonthForecast = (m) => {
         + ` Để bằng năm trước cần ${fmt(c.needPerDay)}/ngày.`
         + (c.shortTicketsPerDay === null ? '' : ` Thiếu ${Math.ceil(c.shortTicketsPerDay)} vé/ngày so với dự đoán.`));
     if (c.excludedFromComparison.length) lines.push(`Không so với năm trước: ${c.excludedFromComparison.join(', ')}.`);
+    if (m.paused.length) lines.push(`${m.paused.map(pauseText).join('; ')}. Ngày nghỉ tính 0 đồng trong dự đoán, KHÔNG phải thiếu số hay kế toán quên nhập.`);
     lines.push('| Cơ sở | Đã có | Số ngày có số | Dự đoán | Năm trước | So năm trước | Nhận định | Cần/ngày | Thiếu vé/ngày |');
     lines.push('|---|---|---|---|---|---|---|---|---|');
     for (const r of m.facilities) {
@@ -246,6 +269,8 @@ module.exports = {
     computeForecast,
     computeConclusion,
     loadSourceRows,
+    loadPauses,
+    formatPauseBlock,
     vietnamToday,
     canReadFinance,
     detectForecastKeyword,
