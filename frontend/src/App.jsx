@@ -430,8 +430,8 @@ function MainDashboard() {
     if (!user) return 'tasks';
     
     if (user.role === 'ADMIN') return 'admin';
-    if (['SUPER_ADMIN', 'VICE_PRESIDENT', 'DEPARTMENT_HEAD'].includes(user.role)) return 'revenue-overview';
-    if (user.role === 'FINANCE_DEPT') return 'dashboard';
+    // Sếp tổng, sếp phó, truyền thông, kế toán: vào app là mở Tổng quan doanh thu (Kết luận tháng ở đầu trang)
+    if (['SUPER_ADMIN', 'VICE_PRESIDENT', 'DEPARTMENT_HEAD', 'FINANCE_DEPT'].includes(user.role)) return 'revenue-overview';
     if (user.role === 'FACILITY_MANAGER') return 'checkin';
     if (user.role === 'SUPERVISOR') return 'checkin';
     return 'tasks';
